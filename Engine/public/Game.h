@@ -47,8 +47,6 @@ private:
 
 public:
     HRESULT Initialize_Engine(const ENGINE_DESC &engineDesc);
-    /* Project settings. Load_EngineDesc runs before Initialize_Engine: it overwrites only the fields the file has
-       (startLevel, viewportWidth, viewportHeight, windowTitle), so the caller fills the defaults first. */
     HRESULT Load_EngineDesc(const wstring& filePath, ENGINE_DESC& inOutDesc) const;
     // LayerSettings.json and TagSettings.json in the project setting folder.
     HRESULT Load_LayerAndTagSettings(const wstring& projectSettingPath) const;
@@ -120,7 +118,6 @@ public: /* For PrototypeManager */
 	HRESULT Register_ReflectionDescriptors(const ReflectionDescriptorBatch& descriptors) const;
 	HRESULT Register_ReflectedPrototypes() const;
 	string Find_RegisteredName(RuntimeTypeId runtimeTypeId) const;
-	// The object's registered type (or its deepest registered base when its own class is not registered).
 	HRESULT Find_ReflectedIdentity(const Object& object, RuntimeTypeId& outRuntimeTypeId,
 		string& outRegisteredName, Shared<const vector<RuntimeTypeId>>& outTypeAncestors) const;
 	RuntimeTypeId Find_RuntimeTypeId(std::string_view registeredName) const;
@@ -189,9 +186,7 @@ public: /* For ResourceManager */
     // Shader_<VtxLayout>[_<Variant>].hlsl: input layout and tag from the file name.
     HRESULT Load_Shader(uint32 levIndex, const tChar* shaderFilePath) const;
     Shared<Shader> Get_Shader(uint32 levIndex, const tChar* shaderFilePath) const;
-    // Registered shader tags of a level (vertex tag, or vertex tag + "_" + file variant), sorted.
     vector<wstring> Get_ShaderTags(uint32 levIndex) const;
-    // Engine noise textures (g_NoiseTexture2D/3D) into a shader that ResourceManager did not load (Renderer's own).
     HRESULT Bind_NoiseTextures(const Shared<Shader>& shader) const;
 
     HRESULT Load_Texture(uint32 levIndex, const tChar* textureFilePath, uint32 numSRVs, const wstring& descriptionTag, Bool allowMissing = false) const;
@@ -199,8 +194,6 @@ public: /* For ResourceManager */
     vector<wstring> Get_TextureTags(uint32 levIndex) const;
     const ComPtr<ID3D11ShaderResourceView>& Get_Texture(uint32 levIndex, const tChar *textureFilePath) const;
 
-	// replacedTag: this level's stand-in for another stage's model (Level 4 em0013 for em0010); asking this level for
-	// replacedTag gets this model, so a document saved with replacedTag loads here too.
 	HRESULT Load_Model(uint32 levIndex, const tChar* modelFilePath, const wstring& descriptionTag,
 		const Matrix& preTransformMatrix, const tChar* materialSettingsPath = nullptr,
 		const wstring& replacedTag = {}) const;
@@ -304,7 +297,6 @@ public: /* For FontManager */
     HRESULT Add_Font(const wstring& fontTag, const tChar* fontFilePath);
     void Draw_Font(const wstring& fontTag, const tChar* text, const Vector2& position, const Color& color = XMVectorSet(1.f, 1.f, 1.f, 1.f),
         Float scale = 1.f, Float spacing = 0.f);
-    // x: the width at scale 1; y: the middle of a capital letter below the drawn top-left. Zero for an unknown font.
     Vector2 Measure_Font(const wstring& fontTag, const tChar* text, Float spacing = 0.f) const;
 
 public: /* For SoundManager */

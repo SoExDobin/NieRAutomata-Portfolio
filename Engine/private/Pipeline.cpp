@@ -54,14 +54,10 @@ void Pipeline::Update_Pipeline()
 	for (uint32 i = 0; i < ETOI(D3DTS::END); ++i)
 		m_TransformStateInverseMatrices[i] = m_TransformStateMatrices[i].Invert();
 
-	// View마다 한 번 불리므로 시야 볼륨도 그 View의 카메라를 따라간다.
-	// PROJ에서 카메라 공간 볼륨을 만들고 VIEW의 역행렬(= 카메라 월드 행렬)로 월드 공간에 올린다.
 	const Matrix& proj = m_TransformStateMatrices[ETOI(D3DTS::PROJ)];
 	m_Orthographic = proj._34 == 0.f && proj._44 == 1.f;
 	if (m_Orthographic)
 	{
-		// BoundingFrustum::CreateFromMatrix는 원근 투영 전용이다. 직교 투영은 NDC 박스(x·y -1..1, z 0..1)를
-		// 투영 역행렬로 되돌린 카메라 공간 박스가 곧 시야 볼륨이다.
 		BoundingBox viewBounds{};
 		BoundingBox::CreateFromPoints(viewBounds,
 			Vector3::Transform(Vector3{ -1.f, -1.f, 0.f }, m_TransformStateInverseMatrices[ETOI(D3DTS::PROJ)]),

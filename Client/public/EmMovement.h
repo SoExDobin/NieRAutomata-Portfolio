@@ -7,8 +7,6 @@ NS_END
 
 NS_BEGIN(Client)
 
-// Root-motion movement of the big bosses (Em3000, Em8000) and the em3004 puppets (turning only): the owner Monster hands
-// it the body's root motion, steered toward the target.
 class CLIENT_DLL EmMovement final : public Movement
 {
 public:
@@ -28,7 +26,7 @@ public:
 		Bool canRotation{ true };
 		Bool useRootMotionDir{ true };
 		Float rootMotionScale{ 1.f };
-		Bool followRootHeight{ false };	// flying clips (Em3000 e001 hover): the root's height too, no gravity, no collision
+		Bool followRootHeight{ false };
 	} EM_MOVEMENT_DATA;
 
 public:

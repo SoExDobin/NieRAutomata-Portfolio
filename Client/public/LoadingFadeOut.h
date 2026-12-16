@@ -1,7 +1,6 @@
 #pragma once
 #include "LoadingFadeIn.h"
 NS_BEGIN(Client)
-// Compatibility type for old editor scenes; both directions share LoadingFadeIn's implementation.
 class CLIENT_DLL LoadingFadeOut final : public LoadingFadeIn {
 public:
     struct FADE_OUT_DESC : UI_DESC { Float fadeSpeed{0.25f}; };

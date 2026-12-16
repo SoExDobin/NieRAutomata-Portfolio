@@ -25,12 +25,10 @@ private:
 	enum class HIT_PHASE { GROUND, RISE, REHIT, HOVER, FALL, LAND, RECOVER };
 	HIT_PHASE m_Phase{ HIT_PHASE::GROUND };
 	Float m_HoverRemaining{};
-	// The plunge that drives it down: it falls no higher than the plunger's feet until it lands.
 	Weak<GameObject> m_SlamBy{};
 	static constexpr Float AirHoverDuration = 0.35f;
 	// The plunge's own gravity (State2B_AttackAir::Begin_HeavyDown), so it lands with 2B.
 	static constexpr Float SlamGravity = 80.f;
-	// The top of Em0000Body's AABB, and how fast a slammed body above the plunger's sword is drawn under it.
 	static constexpr Float SlamBodyHeight = 1.4f;
 	static constexpr Float SlamCatchUpSpeed = 30.f;
 

@@ -27,7 +27,6 @@ PS_GBUFFER_OUT PS_Main(VS_OUT input)
     return Node_WriteGBuffer(surface);
 }
 
-// ShadowCompatible: cascaded shadow map depth (Renderer shadow pass), material alpha clip only.
 void PS_ShadowDepth(VS_OUT input)
 {
     if (Node_IsBound(g_AlbedoMap))

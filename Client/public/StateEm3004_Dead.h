@@ -3,7 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Death: the puppet bursts in an explosion, its parts fly apart and dissolve (Em3004Body::Begin_Shatter), then it is removed.
 class CLIENT_DLL StateEm3004_Dead final : public StateEm3004
 {
 public:

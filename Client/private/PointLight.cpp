@@ -66,8 +66,6 @@ void PointLight::On_Disable()
 		m_Light->Set_Active(false);
 }
 
-/* Runs every frame in both edit and play, so the light follows Transform and Inspector edits. A light with a Glow
-   also draws it in the BLEND pass (after the lit composite, under the fog and bloom). */
 void PointLight::Submit_RenderGroup()
 {
 	if (!m_Light)
@@ -99,8 +97,6 @@ void PointLight::Submit_RenderGroup()
 	m_Light->Set_LightDesc(desc);
 }
 
-/* The bulb: a soft halo in the light's hue and a smaller white-hot core, both facing the camera at the light. The BLEND
-   target is already tone mapped, so the hue is the color scaled to its brightest channel. */
 HRESULT PointLight::Render()
 {
 	if (!m_Shader || !m_Buffer)

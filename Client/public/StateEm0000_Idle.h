@@ -3,9 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Stands in place until its sight finds the player. A dormant statue (Emb001) holds its pose instead and plays the
-// wake clip once it is woken. A park visitor (Monster::Is_Passive) strolls about where it was spawned instead,
-// throwing paper confetti (PAPER_THROW) wherever it stops, until something hits it.
 class CLIENT_DLL StateEm0000_Idle final : public StateEm0000
 {
 public:

@@ -31,16 +31,10 @@ protected:
 	void Play(ANIM anim, Bool loop, Float blend = 0.2f) const;
 	Bool Is_Playing(ANIM anim) const;
 	Bool Is_Finished(ANIM anim) const;
-	// Movement for the current step: stand still (optionally turning to the player), or follow the clip's root motion.
 	void Hold_Still() const;
 	void Hold_FacingTarget() const;
 	void Follow_RootMotion(Bool steerToTarget) const;
-	// Some clips turn the body round in their root rotation, which stays in the pose (2051, 0555, 0557, 0703, 0705). When
-	// one ends the boss takes the way the body faces (body -> eye), so the next clip, which starts unturned from the same
-	// pose, follows on without a blend.
 	void Turn_ToBody() const;
-	// The same for the ball, whose eye does not show the way it faces: the boss turns by the root bone's turn off its bind
-	// pose (0547's U-turn, 054D's spin end).
 	void Turn_ToRoot() const;
 
 protected:

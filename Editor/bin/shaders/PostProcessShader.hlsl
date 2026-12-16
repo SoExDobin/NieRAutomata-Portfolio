@@ -1,16 +1,11 @@
 #include "EngineShaderDefine.hlsli"
 #include "EngineShaderMaterial.hlsli"
 
-// Screen post-processing after the deferred composite (Renderer, POSTPROCESS passes).
-// ObjectBuffer g_WorldMatrix places the screen quad, ScreenBuffer projects it, CameraBuffer is the view's camera,
-// LightBuffer the active directional light (Renderer::Bind_ForwardLighting, with the cascaded shadow and RT_DEPTH),
-// PostProcessBuffer the grading and volumetric values.
-
-texture2D g_Texture;                // pass input: RT_VOLUMETRIC_RAW (blur) or the RT_SCENE screen copy (grade)
+texture2D g_Texture;
 texture2D g_DepthTexture;           // RT_DEPTH, opaque scene depth
 texture2D g_VolumetricTexture;      // RT_VOLUMETRIC, sun in-scattering after blur
 texture2D g_BloomTexture;           // RT_BLOOM, the bright parts of the screen after blur
-texture2D g_EmissiveTexture;        // RT_EMISSIVE, RENDERGROUP::EMISSIVE glow (HDR), read when g_Glow.x is set
+texture2D g_EmissiveTexture;
 
 struct VS_IN
 {
@@ -34,11 +29,6 @@ VS_OUT VS_Main(VS_IN input)
 
 static const uint VOLUMETRIC_STEPS = 16;
 
-// Volumetric light (F10). Sun light scattered toward the eye along this pixel's view ray, up to the opaque surface
-// or the march distance: sum of density * step * transmittance * shadow, times the Henyey-Greenstein phase
-// (1 on average, larger toward the sun). Each step reads the baked static shadow once (buildings and terrain cut
-// the shafts; characters do not). The start is jittered per pixel (interleaved gradient noise); PS_Volumetric_Blur
-// removes the pattern.
 float PS_Volumetric(VS_OUT input) : SV_TARGET0
 {
     const float depth = g_DepthTexture.Sample(PointClampSampler, input.texcoord).r;
@@ -67,7 +57,6 @@ float PS_Volumetric(VS_OUT input) : SV_TARGET0
     return scattering * density * stepLength * phase;
 }
 
-// 4x4 average removes the jitter pattern. No depth weighting: the shafts are soft and the haze is smooth.
 float PS_Volumetric_Blur(VS_OUT input) : SV_TARGET0
 {
     float sum = 0.f;
@@ -77,10 +66,6 @@ float PS_Volumetric_Blur(VS_OUT input) : SV_TARGET0
     return sum / 16.f;
 }
 
-// The level fog (DirectionalLight Fog*): every pixel fades toward the fog color over its distance up to the max
-// opacity, and the sky, infinitely far, takes the max opacity, so far buildings and the clouds sink into one tinted
-// haze (the amusement park's dusk). Looking toward the sun the fog warms by the sun glow color (a broad lobe, as in
-// the original FogLUT's sun spot), so a low sun makes the glowing horizon behind the castle.
 float3 Node_ApplyFog(float3 color, float2 uv)
 {
     if (g_Fog.w <= 0.f)
@@ -94,11 +79,6 @@ float3 Node_ApplyFog(float3 color, float2 uv)
     return lerp(color, g_Fog.rgb + g_FogParams.yzw * sunGlow, fog);
 }
 
-// Bloom: the bright parts of the fogged screen copy (luminance above BLOOM_THRESHOLD, a soft ramp) blurred by a
-// 13-tap Gaussian across 4 px steps, horizontally then vertically (about 50 px each way), so lamps, lit windows and
-// the glowing sky bleed softly over their edges. The source is fogged like PS_Grade, so cloud highlights the fog
-// hides do not glow through it. The prefilter scales it by g_ColorGrade.w (the level's bloom) and adds the glow
-// (RT_EMISSIVE x g_Glow.y) with no threshold; PS_Grade adds the result.
 static const float BLOOM_THRESHOLD = 0.55f;
 static const float BLOOM_STEP = 4.f;
 static const float BLOOM_WEIGHTS[7] = { 0.1585f, 0.1465f, 0.1157f, 0.0781f, 0.0450f, 0.0222f, 0.0093f };
@@ -111,7 +91,6 @@ float3 Node_BloomTap(float2 uv, bool prefilter)
     const float3 fogged = Node_ApplyFog(color, uv);
     const float luma = dot(fogged, float3(0.2126f, 0.7152f, 0.0722f));
     float3 bright = fogged * smoothstep(BLOOM_THRESHOLD, 1.f, luma) * g_ColorGrade.w;
-    // Glow (machine eyes) blooms whatever its colour: a red eye is too dark in luma to pass the threshold.
     if (g_Glow.x > 0.f)
         bright += g_EmissiveTexture.Sample(LinearClampSampler, uv).rgb * g_Glow.y;
     return bright;
@@ -139,11 +118,6 @@ float4 PS_Bloom_V(VS_OUT input) : SV_TARGET0
     return float4(sum, 1.f);
 }
 
-// Screen glitch (Renderer::Start_ScreenGlitch), both strengths fading to 0: by g_Glow.z red and blue are read up to
-// GLITCH_SPLIT apart sideways in opposite directions (the colour split alone for a perfect dodge or a shockwave),
-// by g_Glow.w (a hit) of GLITCH_BANDS rows the more the stronger also slip sideways by up to GLITCH_SLIP, both
-// re-picked GLITCH_RATE times a second (g_Time). The bloom and glow split with the scene, so the bright sparks part
-// widest. Tuned on screen.
 static const float GLITCH_SPLIT = 0.006f;
 static const float GLITCH_SLIP = 0.03f;
 static const float GLITCH_BANDS = 36.f;
@@ -154,8 +128,6 @@ float Node_GlitchHash(float2 p)
     return frac(sin(dot(p, float2(12.9898f, 78.233f))) * 43758.5453f);
 }
 
-// The fogged screen at uv with its bloom and glow. The bloom already carries the level's bloom intensity
-// (Node_BloomTap); the glow is added unfogged on top.
 float3 Node_GradeSource(float2 uv)
 {
     float3 color = Node_ApplyFog(g_Texture.Sample(PointClampSampler, uv).rgb, uv);
@@ -166,12 +138,6 @@ float3 Node_GradeSource(float2 uv)
     return color;
 }
 
-// Screen grading after BLEND/DISTORTION: g_Texture is the RT_SCENE copy of the finished screen, sky and effects
-// included, so an area darkening (sewer) or a level's look (bright day, night) covers everything but the UI.
-// With the volumetric light on, opaque geometry first fades into the ambient-colored haze over its distance
-// (capped at the march distance, so the far city stays readable), then the shadowed sun light scattered toward
-// the eye is added. The sky keeps its own color and gets only the scattering, so light shafts show against it.
-// The level fog (Node_ApplyFog) comes first, then the bloom, read through the glitch's offsets while one runs.
 float4 PS_Grade(VS_OUT input) : SV_TARGET0
 {
     float3 color;

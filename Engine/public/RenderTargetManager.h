@@ -18,10 +18,7 @@ public:
 public:
 	HRESULT Add_RenderTarget(const wstring& rtTag, uint32 sizeX, uint32 sizeY, DXGI_FORMAT pixelFormat, const Color& clearColor);
 	HRESULT Bind_ShaderResource(const Shared<Shader>& shader, const Char* constantName, const wstring& rtTag);
-	// Copies the render target currently bound to the output merger (back buffer or view texture) into rtTag.
 	HRESULT Copy_BoundTarget(const wstring& rtTag);
-	// The lit scene target: clears rtTag and binds it with the view's depth buffer until End_SceneTarget puts the view
-	// target back. Multi render targets opened in between save and restore rtTag like any bound target.
 	HRESULT Begin_SceneTarget(const wstring& rtTag);
 	HRESULT End_SceneTarget();
 

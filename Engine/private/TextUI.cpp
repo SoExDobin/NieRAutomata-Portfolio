@@ -67,7 +67,6 @@ HRESULT TextUI::Render()
 	if (m_fontTag.empty() || m_Text.empty() || m_Color.w <= 0.f) return S_OK;
 	if (!Is_Active()) return S_OK;
 
-	// The anchor point on UIImage's 1920x1080 canvas (its world origin is the canvas centre, y up), then on the view.
 	const Matrix world = Get_UIWorldMatrix(1920.f, 1080.f);
 	D3D11_VIEWPORT viewport{};
 	uint32 numViewports = 1;

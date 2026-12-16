@@ -8,9 +8,6 @@ NS_END
 
 NS_BEGIN(Client)
 
-// A sphere that takes the owner monster's hits, carried by one bone of its model. A body part holds one SphereCollider,
-// so a monster whose body needs more spheres adds these (Em3000's upper body). It sits on the Monster layer like a body
-// part, so attacks reach the owner through it the same way.
 class CLIENT_DLL MonsterHitBox final : public PartObject
 {
 public:

@@ -131,10 +131,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         }
         break;
     case WM_SYSKEYDOWN:
-        // F10 alone opens the window menu bar; the debug keys are read through DirectInput, so swallow it.
         if (wParam == VK_F10)
             return 0;
-        // Alt+Enter: borderless fullscreen <-> window (DXGI's own Alt+Enter is disabled in MainApp::Initialize).
         if (wParam == VK_RETURN && (HIWORD(lParam) & KF_ALTDOWN))
         {
             if (!(HIWORD(lParam) & KF_REPEAT))
@@ -148,7 +146,6 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             return 0;
         return DefWindowProc(hWnd, message, wParam, lParam);
     case WM_SETCURSOR:
-        // The game never shows the cursor over its screen, from the title on (the camera reads DirectInput deltas).
         if (LOWORD(lParam) == HTCLIENT)
         {
             SetCursor(nullptr);

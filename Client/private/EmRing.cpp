@@ -14,8 +14,6 @@ EmRing::EmRing(const EmRing& rhs) : GameObject{ rhs } {}
 
 HRESULT EmRing::Initialize_Prototype()
 {
-	// Pl0000::TryEvade refuses a dash evasion when the attacker is on the Bullet layer, so this attack hands itself in as
-	// the attacker: it has to be avoided by moving or jumping, not dodged.
 	m_LayerMask.Set_Layer(L"Bullet");
 	return GameObject::Initialize_Prototype();
 }
@@ -26,7 +24,6 @@ HRESULT EmRing::Initialize(void* arg)
 	m_Desc = *static_cast<EM_RING_DESC*>(arg);
 	m_Center = m_Desc.start;
 
-	// BURST: the radii and flight times step evenly from the first ring to the last. GROUND: one ring.
 	const uint32 count = m_Desc.mode == MODE::BURST ? std::max(m_Desc.count, 1u) : 1u;
 	m_Rings.resize(count);
 	for (uint32 i = 0; i < count; ++i)
@@ -132,8 +129,6 @@ void EmRing::Update_Ring(RING& ring, Float timeDelta)
 
 	if (ring.burstAge < 0.f)
 	{
-		// The ring eases out to where it will burst while it first floats up over the head, easing to a stop, then
-		// drops, faster and faster, onto the floor.
 		const Float t = std::min(ring.age / std::max(ring.spreadTime, 1e-3f), 1.f);
 		ring.radius = m_Desc.startRadius + (ring.endRadius - m_Desc.startRadius) * t * (2.f - t);
 		if (t < RisePortion)
@@ -170,7 +165,6 @@ void EmRing::Update_Ring(RING& ring, Float timeDelta)
 void EmRing::Play_BurstSound(const RING& ring) const
 {
 	if (m_Desc.burstSound.empty()) return;
-	// The volley spans the whole stage; the burst is heard from the part of the ring next to the player.
 	Vector3 toward = Vector3::UnitX;
 	if (const Shared<GameObject> target = m_Desc.target.lock())
 	{
@@ -249,15 +243,11 @@ void EmRing::Late_Update(Float timeDelta)
 		}
 	};
 
-	// A point on a ring in direction d: upright layers stand on it (across = height over the floor), flat ones lie at its
-	// height (across = distance from the centre).
 	const auto at = [this](const RING& ring, Bool upright, const Vector3& d, Float across)
 	{
 		return upright ? m_Center + d * ring.radius + Vector3{ 0.f, across, 0.f }
 			: m_Center + d * across + Vector3{ 0.f, ring.height + FloorLift, 0.f };
 	};
-	// One layer around a ring, across it from lo to hi with v from vLo to vHi. u runs along it, uScale per metre of arc, or
-	// stays 0.5 (the middle column of a cross-section image) when uScale is 0.
 	const auto strip = [&](const RING& ring, Bool upright, Float lo, Float hi, Float vLo, Float vHi, Float uScale,
 		const Vector3& lowTint, const Vector3& highTint)
 	{
@@ -274,7 +264,6 @@ void EmRing::Late_Update(Float timeDelta)
 			put(corners, uvs, lowTint, highTint, ring.opacity);
 		}
 	};
-	// A layer as a line across the ring, upright and flat, `width` wide around its height and its radius.
 	const auto line = [&](const RING& ring, Float width, const Vector3& tint)
 	{
 		const Float y = ring.height + FloorLift, half = width * 0.5f;
@@ -284,7 +273,6 @@ void EmRing::Late_Update(Float timeDelta)
 
 	if (m_Desc.mode == MODE::ROAR)
 	{
-		// An annulus facing the camera round the centre: u along it, v across it (0 inside, 1 outside), widening as it opens.
 		const Matrix camera = GAME_INSTANCE->Get_Transform(D3DTS::VIEW).Invert();
 		const Vector3 cameraRight = camera.Right(), cameraUp = camera.Up();
 		const uint32 first = used;
@@ -309,7 +297,6 @@ void EmRing::Late_Update(Float timeDelta)
 	}
 	else if (m_Desc.mode == MODE::BURST)
 	{
-		// Every ring's heat haze (around it, and over its fire wall once it bursts) before any ring's light.
 		uint32 first = used;
 		for (const RING& ring : m_Rings)
 		{
@@ -323,7 +310,6 @@ void EmRing::Late_Update(Float timeDelta)
 		}
 		Add_Draw("RingHaze", HazeImage, first, used, false);
 
-		// The ripples running out over the floor from where the rings burst, easing out as they go and fading.
 		first = used;
 		for (const RING& ring : m_Rings)
 		{
@@ -335,7 +321,6 @@ void EmRing::Late_Update(Float timeDelta)
 		}
 		Add_Draw("RoarRing", RippleImage, first, used, false);
 
-		// The rings: the deep-red glow blended over the scene, then the brighter band and the hot core added over it.
 		first = used;
 		for (const RING& ring : m_Rings)
 			if (ring.Is_Shown()) line(ring, RingGlowWidth, RingGlowTint);
@@ -349,8 +334,6 @@ void EmRing::Late_Update(Float timeDelta)
 		}
 		Add_Draw("SoftBeam", HazeImage, first, used);
 
-		// Lightning crackling along them: one bolt image a frame, laid in squares around each ring, upright and flat. Each
-		// swap shifts the squares and flips some, so the bolts jump about instead of repeating; a ring flashes as it is born.
 		first = used;
 		const uint32 frame = static_cast<uint32>(m_Age * LightningRate);
 		for (uint32 i = 0; i < m_Rings.size(); ++i)
@@ -380,7 +363,6 @@ void EmRing::Late_Update(Float timeDelta)
 	}
 	else
 	{
-		// The haze first (it repaints the screen copy): over the floor round the band and up off it, as on BURST's walls.
 		if (m_Desc.haze > 0.f)
 		{
 			const uint32 hazeFirst = used;
@@ -395,9 +377,6 @@ void EmRing::Late_Update(Float timeDelta)
 			Add_Draw("RingHaze", HazeImage, hazeFirst, used, false);
 		}
 
-		// Flat band and its glow: v runs across the ring, so the glow image's middle column shapes the cross-section. AREA
-		// lights the floor inside it too, brightening out to the rim (v held on the glow image's bright middle). A burst
-		// lights no floor.
 		const uint32 first = used;
 		for (const RING& ring : m_Rings)
 		{
@@ -412,7 +391,6 @@ void EmRing::Late_Update(Float timeDelta)
 		}
 		Add_Draw("AdditiveWrap", GlowImage, first, used);
 
-		// AREA's burst: the puffs of 336 facing the camera, each on its own frame (its own draw) as it rises and grows.
 		const Matrix camera = GAME_INSTANCE->Get_Transform(D3DTS::VIEW).Invert();
 		const Vector3 cameraRight = camera.Right(), cameraUp = camera.Up(), cameraPosition = camera.Translation();
 		// A square facing the camera, turned by roll.
@@ -453,7 +431,6 @@ void EmRing::Late_Update(Float timeDelta)
 			const Float distance = toCamera.Length();
 			if (distance > 0.001f)
 				center += toCamera / distance * std::min(size * 0.5f, distance * 0.5f);
-			// image, size, turn, brightness: the halo opens out as it fades, the glint is the sharpest and goes first.
 			const struct { uint32 image; Float size, roll, brightness; } layers[]{
 				{ 0, size, m_FlashRoll, 0.6f },
 				{ 1, size * 0.8f, m_FlashRoll * 2.f, 1.f },
@@ -470,7 +447,6 @@ void EmRing::Late_Update(Float timeDelta)
 		}
 	}
 
-	// The fire walls standing on the bands, fading out toward their tops; the noise tiles around each ring and scrolls up.
 	const uint32 wallsFirst = used;
 	for (const RING& ring : m_Rings)
 	{
@@ -512,7 +488,6 @@ HRESULT EmRing::Render()
 
 void EmRing::Submit_RenderGroup()
 {
-	// The haze reads the lit screen copied before this group; with glow the light goes to the emissive target.
 	GAME_INSTANCE->Add_RenderGroup(RENDERGROUP::DISTORTION, shared_from_this());
 	if (m_Desc.glow)
 		GAME_INSTANCE->Add_RenderGroup(RENDERGROUP::EMISSIVE, shared_from_this());

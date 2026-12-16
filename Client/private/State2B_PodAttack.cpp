@@ -33,7 +33,6 @@ void State2B_PodAttack::Update(Float timeDelta)
 {
 	Update_Facing();
 
-	// The beam leaves once the pod has split its head open (wp3000_0041), along the pod's aim.
 	if (!m_Fired && m_Pod.lock()->Is_LaserReady())
 	{
 		m_Fired = true;
@@ -43,8 +42,6 @@ void State2B_PodAttack::Update(Float timeDelta)
 	else if (m_Fired)
 		m_SinceFire += timeDelta;
 
-	// Once the beam's hit is over, input cuts the recoil short. Idle handles it in this same frame, so a click
-	// (down for one frame only) is not lost. Leaving closes the pod's head (StateExitInvoke).
 	auto states = m_States.lock();
 	if (m_Fired && m_SinceFire >= n_CancelDelay && Has_ActionInput())
 	{
@@ -53,7 +50,6 @@ void State2B_PodAttack::Update(Float timeDelta)
 		return;
 	}
 
-	// Without input, the rest of 1200 after the recoil is a still pose, so Idle takes over with the return (1202).
 	if (m_Body.lock()->Get_ModelComponent()->Get_AnimationProgress() >= n_FireEnd)
 		states->Change_State(Pl0000::PL0000_STATE::IDLE);
 }

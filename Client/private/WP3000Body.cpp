@@ -15,8 +15,6 @@
 
 namespace
 {
-	// Pod lamp: white light a little below the pod. Full in the dark, a faint glow under daylight; the darkness is
-	// read from the active sun and ambient (their summed luma from LampDarkLuma down to LampBrightLuma).
 	constexpr Float LampRange = 6.f;
 	constexpr Float LampBelow = 0.3f;
 	const Vector4 LampColor{ 0.9f, 0.9f, 0.85f, 1.f };
@@ -97,7 +95,6 @@ void WP3000Body::Priority_Update(Float timeDelta)
 
 void WP3000Body::Update(Float timeDelta)
 {
-	// Shift toggles shooting. It stops whenever the player's input is off (cinematics, input lock).
 	const auto player = static_pointer_cast<Pl0000>(Get_Owner());
 	const auto input = player ? player->Get_Component<Pl0000Input>() : nullptr;
 	if (!input || !input->Is_Active() || !GAME_INSTANCE->Get_InputEnabled())
@@ -183,7 +180,6 @@ void WP3000Body::Late_Update(Float timeDelta)
 	m_GripBlend = std::clamp(m_GripBlend + (m_PodState == POD_STATE::GLIDE ? blendStep : -blendStep), 0.f, 1.f);
 	if (m_GripBlend > 0.f && m_GripBoneIndex != -1)
 	{
-		// The glide clip's root translation is stripped, so the pod is placed at the hand the player's clip raises.
 		auto body = m_Pl0000Body.lock();
 		Vector3 grip = body->Get_ModelComponent()->Get_BoneMatrix(m_GripBoneIndex).Translation();
 		// Local, not world: the pod's own local position is already relative to the player.
@@ -215,7 +211,6 @@ void WP3000Body::Late_Update(Float timeDelta)
 		}
 	}
 
-	// The muzzle sits ahead of the pod along its (camera-facing while shooting) look and slightly above it.
 	Vector3 scale{}, position{};
 	Quaternion facing{};
 	m_CombinedWorldMatrix.Decompose(scale, facing, position);
@@ -261,7 +256,6 @@ void WP3000Body::Fixed_Update(Float fixedDelta)
 void WP3000Body::Set_Pl0000Body(const Shared<Pl0000Body>& body)
 {
 	m_Pl0000Body = body;
-	// pl0000 hand bone13; its fingers are the highest bones while hanging from the pod in pl0000_001f.
 	m_GripBoneIndex = body->Get_ModelComponent()->Get_BoneIndexByName("bone13");
 	if (m_GripBoneIndex == -1)
 		LOG_ERROR(L"WP3000Body : pl0000 has no grip bone (bone13)");
@@ -292,8 +286,6 @@ void WP3000Body::Begin_Laser()
 
 Vector3 WP3000Body::Get_AimDirection() const
 {
-	// Only the lock G took aims at its target; otherwise the beam goes where the bullets do (Pod_Fire): along the
-	// camera, raised a little.
 	if (const auto player = static_pointer_cast<Pl0000>(Get_Owner()); player && player->Is_ManualLockOn())
 	{
 		if (const auto target = player->Get_LockOnTarget().lock())

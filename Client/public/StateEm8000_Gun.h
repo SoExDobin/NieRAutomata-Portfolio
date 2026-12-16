@@ -3,12 +3,6 @@
 
 NS_BEGIN(Client)
 
-/* The centre gun's two patterns (em8000EmInfo), picked by the idle state as Em8000::ATTACK:
-   SHOTGUN: 0720, then 0721 looped TIME_180, one spread of ShotgunPellets orbs each 18-frame lap (its flag at 4), turning
-   to the player; then 0722.
-   SPIN_FIRE (回転発射): 0703, then 0704 looped TIME_450 while the body spins round in the clip, a spread of SpinPellets
-   out of the barrel every SpinInterval wherever it points; then 0705.
-   0703 and 0705 end turned in their root rotation; the boss takes the body's facing there (Turn_ToBody). */
 class CLIENT_DLL StateEm8000_Gun final : public StateEm8000
 {
 public:
@@ -26,7 +20,6 @@ private:
 	Float m_Time{};
 	Float m_NextShot{};
 
-	// The spreads were widened on request (2026-10-22): the shotgun from 5 over 30 degrees, the spin from a single orb.
 	static constexpr uint32 ShotgunPellets = 9;
 	static constexpr Float ShotgunSpread = 50.f;			// degrees across the spread
 	static constexpr uint32 SpinPellets = 3;

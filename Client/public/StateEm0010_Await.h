@@ -3,7 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Keeps a distance band around the target and strafes left/right while facing it (AnimationTable MOVE_LEFT/RIGHT).
 class CLIENT_DLL StateEm0010_Await final : public StateEm0010
 {
 public:

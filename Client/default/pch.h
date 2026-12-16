@@ -12,14 +12,9 @@
 #include "SpdLogger.h"
 #include "TagRegistry.h"
 
-// Client setting import dependencies stay on the Client side.  In
-// particular, none of these parsers are included by Engine sources or RTTR
-// registration units.
 #include <fstream>
 #include <regex>
 
-// zlib declares a global Byte type; isolate it from Engine::Byte in unity
-// builds and expose only MinizipByte while these headers are parsed.
 #define Byte MinizipByte
 #include <minizip/unzip.h>
 #include <minizip/iowin32.h>

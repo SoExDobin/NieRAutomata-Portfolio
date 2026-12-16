@@ -19,7 +19,6 @@ using namespace Editor;
 
 namespace
 {
-	// Loaded resources a ResourceTag property can name: Static (level 0) and the current level.
 	vector<wstring> Collect_AssetTags(std::string_view assetType)
 	{
 		vector<uint32> levels{ 0 };
@@ -45,7 +44,6 @@ namespace
 		return tags;
 	}
 
-	// Drop target on the last item for an Asset Browser item ("Type|Tag") of assetType; returns its tag.
 	optional<wstring> Accept_AssetDrop(std::string_view assetType)
 	{
 		optional<wstring> dropped;
@@ -61,7 +59,6 @@ namespace
 		return dropped;
 	}
 
-	// ResourceTag property: pick a loaded resource, or drop an Asset Browser item ("Type|Tag") of the property's AssetType.
 	Bool Render_AssetTag(const Char* label, std::string_view assetType, wstring& tag)
 	{
 		Bool changed = false;
@@ -128,8 +125,6 @@ void Inspector::Render(Bool isResize) {
     ImGui::End();
 }
 
-// Banner for an Asset Browser edit copy (the selection or one of its ancestors): Apply writes it over the
-// Prefab document, Close removes the copy (Undo brings it back). The level cannot be saved while it is open.
 void Inspector::Render_PrefabEdit(const Shared<GameObject>& selected)
 {
     Shared<GameObject> root = selected;
@@ -219,9 +214,6 @@ void Inspector::Render_ProjectSettingsWindow()
     ImGui::Separator();
 }
 
-// ====================================================
-// GameObjectGUI: 선택 오브젝트의 이름・Layer/Tag・Transform・컴포넌트 표시
-// ====================================================
 void Inspector::GameObjectGUI(const Shared<GameObject>& obj) {
     Draw_GameObjectHeader(obj);
     ImGui::Separator();
@@ -290,7 +282,6 @@ void Inspector::RenderGenericProperties(const Shared<GameObject>& owner, Object&
 		return;
 	}
 
-	// Components on one object share property names (Offset, Color...), so each object gets its own ID scope.
 	ImGui::PushID(&object);
 	for (const ReflectedPropertyInfo& property : properties) {
 		ReflectionValue value;
@@ -496,9 +487,6 @@ void Inspector::RenderGenericProperties(const Shared<GameObject>& owner, Object&
 	ImGui::PopID();
 }
 
-// One row per tag: pick the tag from the property's AssetType, set its count, remove it. Every edit is a single
-// step (combo pick, +/- or Enter), so each one is its own Undo entry. A tag already in the list is not offered
-// again, and Add takes the first unused one, so the list never holds an empty or repeated tag.
 Bool Inspector::Render_TagCountList(const Char* label, std::string_view assetType, vector<TagCount>& list)
 {
 	Bool changed = false;
@@ -558,8 +546,6 @@ Bool Inspector::Render_TagCountList(const Char* label, std::string_view assetTyp
 	return changed;
 }
 
-// Shows the applied snapshot and swaps in a preset document; the write applies it at once, so a rejected
-// preset leaves no Undo entry. Scene/Prefab save persists the full mapping.
 Bool Inspector::Render_AnimationPreset(const Char* label, AnimationPresetSnapshot& preset)
 {
 	ImGui::Text("%s: %s (%zu clips)", label,

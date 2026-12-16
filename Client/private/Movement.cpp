@@ -119,8 +119,6 @@ Bool Movement::Ensure_Controller(const Shared<Transform>& transform)
 	desc.height = CapsuleHeight;
 	desc.stepOffset = StepAndGroundSnap;
 
-	// 스폰 높이는 배치한 값에 맡기지 않고 바로 아래 바닥에 발을 붙인다. 캡슐 높이만큼 위에서 쏴서
-	// 바닥에 묻힌 스폰도 꺼낸다. 아래에 바닥이 없으면 배치한 자리에서 중력으로 떨어진다.
 	Vector3 foot = transform->Get_Position();
 	const Float probeLift = CapsuleHeight + CapsuleRadius * 2.f;
 	Vector3 ground{};
@@ -149,8 +147,6 @@ void Movement::Move_WithController(const Shared<Transform>& transform, Vector3 d
 	if (Vector3::DistanceSquared(current, m_LastFootPosition) > 1e-6f)
 		GAME_INSTANCE->Set_ControllerFootPosition(m_ControllerHandle, current);
 
-	// 접지 중에는 중력이 적분되지 않으므로 아래로 눌러 둔다. 없으면 접지가 한 프레임씩
-	// 풀렸다 잡혔다 하고, 내리막에서는 허공으로 걸어 나간다.
 	if (m_IsGrounded && displacement.y <= 0.f)
 		displacement.y -= StepAndGroundSnap;
 
@@ -160,8 +156,6 @@ void Movement::Move_WithController(const Shared<Transform>& transform, Vector3 d
 	transform->Set_Position(foot);
 	m_LastFootPosition = foot;
 
-	// 상승 시작 프레임에는 바닥 접촉이 DOWN으로 함께 보고될 수 있다.
-	// 실제 하강 이동에서만 착지로 처리해야 상승 곡선이 중간에 끊기지 않는다.
 	if ((collision & CONTROLLER_COLLISION_DOWN) && displacement.y <= 0.f)
 	{
 		m_Velocity = Vector3::Zero;

@@ -59,7 +59,6 @@ HRESULT Em3004Body::Initialize(void* arg)
 
 void Em3004Body::Pick_Puppet()
 {
-	// And_02 also has And_02.001 and .002 (its extra parts): every mesh whose name starts with the chosen puppet's.
 	const string puppet = "And_0" + std::to_string(Helper::Random_Int(0, NumPuppets - 1));
 	const uint32 numMeshes = static_cast<uint32>(m_Model->Get_NumMeshes());
 	m_Shown.assign(numMeshes, false);
@@ -291,8 +290,6 @@ HRESULT Em3004Body::Ready_AnimationNotify()
 	using anim = Em3004::EM3004_ANIM;
 	using notify = AnimationTracker::ANIMATION_NOTIFY;
 
-	// em3004 seq: x1 plays em3004_fall_impact (put on frame 17, where the posed clip lands), x6 fires at 0, 0.25 and
-	// 0.5 s of every lap.
 	m_Model->Add_AnimNotify(ETOI(anim::FALL), {
 		notify{ L"em3004_fall_impact", 17.f, [this]() { m_SoundEmitter->Play(L"em3004_fall_impact"); } },
 	});

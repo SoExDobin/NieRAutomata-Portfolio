@@ -155,7 +155,6 @@ void WP0220Body::OnCollisionStay(const Shared<Collider>& ownCollider, const Shar
 		monster->TakeDamage(dmgInfo);
 		if (m_IsLaunchSwing)
 		{
-			// The same height the machine takes from 2B's sixth light hit, which she follows up and this one does not.
 			constexpr Float launchHeight = 8.5f;
 			monster->Launch_Up(launchHeight);
 		}
@@ -236,7 +235,6 @@ void WP0220Body::Set_Animation(uint32 animIndex, Float blendDuration, Bool isLoo
 
 	m_Transform->Set_WorldMatrix(Matrix::Identity);
 	Pl0000Parts::Set_Animation(animIndex, blendDuration, isLoop);
-	// Model::Set_Animation ignores the clip already playing; a new swing of that clip starts over to stay in step with the body.
 	if (m_Model->Get_AnimationIndex() == animIndex && !m_Model->Is_Blending())
 		m_Model->Set_AnimationProgress(0.f);
 	m_Model->Update_ModelAnimation(0.0001f);
@@ -377,7 +375,6 @@ HRESULT WP0220Body::Ready_AnimationNotify()
 	Notify{ L"wpf200_hammer_swing", 4, []() { GAME_INSTANCE->PlaySoundFX(L"Wp0220_AirDownEnter", SOUNDCHANNEL::CHANNEL_12, 0.3f); } },
 		});
 
-	// A2's right click. Swings, sounds and hit windows from the original wpf200_0200~0203 / 0220 SeTrack and AttackTrack.
 	m_Model->Add_AnimNotify(ETOI(WP0220_STATE::LIGHT_GROUND1), {
 	Notify{ L"Sound_Reset", 0, []() { GAME_INSTANCE->Reset_SoundSequence(L"Wp0220_LightCombo1"); } },
 	Notify{ L"wpf200_l_combo_wsh_1st", 9, []() { GAME_INSTANCE->PlaySoundFX(L"Wp0220_LightCombo1", SOUNDCHANNEL::CHANNEL_12, 0.3f); } },

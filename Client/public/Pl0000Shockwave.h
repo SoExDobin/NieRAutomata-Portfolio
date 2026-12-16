@@ -10,8 +10,6 @@ NS_END
 
 NS_BEGIN(Client)
 
-// One blast of 2B's heavy hits: hits every monster in its sphere once during the hit window. Where the floor is under it,
-// it raises the ground dust and runs a refracting ring out over the floor.
 class CLIENT_DLL Pl0000Shockwave final : public GameObject
 {
 public:
@@ -66,7 +64,6 @@ private:
 	static constexpr Float RingReach = 1.3f;		// the ring's last radius over the blast radius
 	static constexpr Float RingRefraction = 0.7f;
 	static constexpr Float RingEmissive = 0.6f;
-	// The blast splits the screen's colours (Game::Start_ScreenGlitch without bands), weaker than a hit's glitch.
 	static constexpr Float ColourSplit = 0.3f;
 	static constexpr Float ColourSplitTime = 0.25f;
 

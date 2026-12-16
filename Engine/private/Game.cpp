@@ -288,8 +288,6 @@ HRESULT Game::Draw_NoClearing() const {
     UINT count = 1;
     m_GraphicDevice->Get_Context()->RSGetViewports(&count, &viewport);
     const uint32 screenIndex = m_GraphicDevice->Get_ActiveScreen();
-    /* 프레임의 첫 View 앞에서 환경 프로브 면을 하나 그린다(필요할 때만). 면 크기의 View 렌더 타깃을 따로 두고,
-       끝나면 Renderer가 카메라·렌더 타깃·뷰포트를 되돌린다. */
     if (m_Renderer->Begin_EnvironmentFace())
     {
         if (SUCCEEDED(m_RenderTargetManager->Prepare_View(ENVIRONMENT_VIEW_INDEX, ENVIRONMENT_CAPTURE_SIZE, ENVIRONMENT_CAPTURE_SIZE)))
@@ -341,9 +339,6 @@ void Game::Clear_Resource(uint32 levIndex) const {
 	if (FAILED(m_CameraManager->Clear_Cameras(levIndex)))
       LOG_CRITICAL(L"Failed To Clear Cameras");
 
-	/* Lights are not cleared per level: each belongs to a scene object and leaves with it.
-	   Change_Level clears the previous level only after the next level's scene has loaded,
-	   so a global clear here would drop the new level's lights. */
     if (FAILED(m_EventManager->Clear_Events(levIndex)))
         LOG_CRITICAL(L"Failed To Clear Events");
 
@@ -955,8 +950,6 @@ HRESULT Game::Write_ReflectedProperty(Object& target, std::string_view propertyN
     if (!m_Registry)
         return E_FAIL;
 
-    // A reference must name an object of the property's ReferenceBase in the referrer's level.
-    // A GUID that resolves to nothing stays as a missing reference (deleted target, Undo restores it).
     if (const ObjectGuid* objectGuid = value.Try_Get<ObjectGuid>(); objectGuid && objectGuid->Is_Valid()) {
         if (const Shared<GameObject> referenced = m_ObjectManager->Find_ByObjectGuid(*objectGuid)) {
             const vector<ReflectedPropertyInfo> properties = m_Registry->Get_Properties(target.Get_RuntimeTypeId());

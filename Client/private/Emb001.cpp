@@ -23,8 +23,6 @@ Emb001::Emb001(const Emb001& rhs)
 
 HRESULT Emb001::Initialize(void* arg)
 {
-	// Reach at the body's own size (Get_AttackReach scales it): the headbutt steps 2 m in and the punch reaches about as
-	// far, so it strikes from 2.5; the trumpet (EmInfo statue trumpet attack, 2 to 20 m) from 3.5 to 8, rolled each second.
 	m_PartPrefix = L"Emb001";
 	m_HpBarHeight = 2.3f * BodyScale;
 	m_AttackReach = { 2.5f, 3.5f, 8.f, 0.5f };
@@ -113,8 +111,6 @@ void Emb001::Clear_FountainSpots()
 
 Em0000::EM0000_STATE Emb001::Choose_Attack(Float distance) const
 {
-	// Up close: the headbutt (0500) or the one-handed punch (0510), now and then a step back (0041) to blow the trumpet
-	// from further out; beyond melee reach, the trumpet.
 	if (distance > Get_AttackReach().melee)
 		return EM0000_STATE::TRUMPET_START;
 	const Float roll = static_cast<Float>(Helper::Random_Double(0.0, 1.0));
@@ -137,7 +133,6 @@ void Emb001::TakeDamage(const DAMAGE_INFO& dmgInfo)
 
 	if (m_Dormant)
 	{
-		// The statue rings under the blows but loses no HP; enough of them wake it facing the attacker.
 		if (m_TargetPlayer.expired())
 			m_TargetPlayer = dmgInfo.attacker;
 		m_DormantDamage += dmgInfo.damage;
@@ -195,7 +190,6 @@ void Emb001::Blow_Trumpet(Float timeDelta)
 	const Vector3 muzzle = Vector3::Transform(TrumpetBell, bell);
 	Vector3 aim = target->Get_Transform()->Get_Position() + Vector3{ 0.f, 1.f, 0.f } - muzzle;
 	aim.Normalize();
-	// Spread evenly over the cone's disc: the off-axis angle grows with the square root of a uniform roll.
 	Vector3 across = aim.Cross(Vector3::UnitY);
 	if (across.LengthSquared() < 1e-6f) across = Vector3::UnitX;
 	across.Normalize();

@@ -42,13 +42,8 @@ public:
 	// Physical overlap only; attack and damage colliders keep their own handling.
 	virtual Bool Pushes_PlayerOnContact() const { return Is_Static(); }
 	virtual void Launch_Up(Float height) {}
-	// Driven down by 2B's air plunge while it hangs in the air, never above the plunger's feet so the two land together;
-	// machines that cannot be launched ignore it.
 	virtual void Slam_Down(const Shared<GameObject>& plunger) {}
-	// Whether a shot that touched this part of the monster glances off instead of hurting (Em3000's skirt). Bullet asks
-	// before it hits.
 	virtual Bool Deflects(const Shared<GameObject>& /*hitPart*/) const { return false; }
-	// This frame's root motion of the body, which Em0010Movement turns into movement (Em0010, Em0000). None by default.
 	virtual const TRANSFORM_FRAME& Get_BodyModelTransform() const;
 
 public:
@@ -56,8 +51,6 @@ public:
 	Bool Has_Target() const { return !m_TargetPlayer.expired(); }
 	void Set_Target(const Shared<GameObject>& target) { m_TargetPlayer = target; }
 	Shared<GameObject> Get_Target() const { return m_TargetPlayer.lock(); }
-	// A park visitor (MonsterSpawner Passive): its sight never picks the player, but a hit still turns it on the
-	// attacker (TakeDamage), and its idle plays the park's own business (em0000 throws paper, the em0010 gun fireworks).
 	Bool Is_Passive() const { return m_Passive; }
 	void Set_Passive(Bool passive) { m_Passive = passive; }
 	const Shared<HpBarWorldUI>& Get_HpBarUI() const { return m_HpBarUI; }

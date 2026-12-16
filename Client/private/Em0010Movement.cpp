@@ -38,8 +38,6 @@ HRESULT Em0010Movement::Begin()
 			return E_FAIL;
 		}
 
-		// The owner is attached by now (Initialize runs before Add_Component sets it), so its level is known.
-		// One event per owner: a shared tag kept only the first of the monsters loaded or spawned in one frame.
 		const Shared<GameObject> owner = m_Owner.lock();
 		GAME_INSTANCE->Add_Instance_Event(owner->Get_LevelIndex(),
 			L"Set_RootPos_" + std::to_wstring(owner->Get_RuntimeObjectId()), [this]()
@@ -73,8 +71,6 @@ void Em0010Movement::Update_Movement(Float timeDelta)
 	Vector3 physicalDelta = m_Velocity * timeDelta; // y이동
 	physicalDelta.y = Compute_VerticalDisplacement(timeDelta);
 
-	/* 루트 모션은 이번 프레임에 모델이 움직인 거리(모델 공간)라 timeDelta를 다시 곱하지 않는다.
-	   수평만 쓰고 수직은 중력이 맡는다. */
 	const auto owner = static_pointer_cast<Monster>(m_Owner.lock());
 	// 모델 크기 기준이라 몸을 키운 개체(Emb001)는 그 배율만큼 더 간다.
 	Vector3 rootDelta = owner->Get_BodyModelTransform().position * ownerTransform->Get_Scale().x;

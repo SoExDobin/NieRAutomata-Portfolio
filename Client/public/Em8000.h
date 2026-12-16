@@ -11,22 +11,12 @@ class Em8000Body;
 class EmMovement;
 class MonsterHitBox;
 
-/* The factory goliath (em8000: the sphere body on two three-toed legs, with blades and a gun) as the City Ruins waterfall
-   boss. It comes down from a building beside the arena (INTRO) and fights with the patterns of the reference fight up to
-   1:10, without the energy shield: the blade scissors and slam in front, the jumping scissors and the jump press, the
-   stomps that send rings over the floor, the eye laser swept round by a full turn of the body, and hover steps around the
-   player; and with the tail swung round or slammed down ahead, the tail's drill stabbing three times (TAIL_STAB), and the
-   centre gun's shotgun and spinning fire (GUN). It never flinches.
-   A plate of armour sits on each of the six toes and takes its own hits; every third plate broken knocks the boss dizzy
-   (GROGGY), and while dizzy its body takes GroggyDamageScale times the damage. */
 class CLIENT_DLL Em8000 final : public Monster
 {
 public:
 	// State tags of the boss state machine.
 	enum class EM8000_STATE { IDLE, MOVE, ATTACK, LASER, GROGGY, DEAD, INTRO, TAIL_STAB, GUN, BALL };
 
-	// Clip indices of em8000_Gameplay.json (Em8000.AnimationState): the em800f motions it uses, in name order up to
-	// LASER_END, then those added for the intro, the tail and the gun.
 	enum class EM8000_ANIM
 	{
 		IDLE = 0,				// 0000
@@ -79,26 +69,18 @@ public:
 		BALL_SPIN_START = 47,	// 054b
 		BALL_SPIN_LOOP = 48,	// 054c spins on the spot
 		BALL_SPIN_END = 49,		// 054d
-		TAIL_SLAM = 50,			// 0530 the tail brought over the body and slammed down ahead
-		BALL_OUT = 51,			// 0541 the ball unfolds back onto its legs (0542's pose to 0000's)
+		TAIL_SLAM = 50,
+		BALL_OUT = 51,
 	};
 
-	// The attacks the idle state picks: the one-clip ones the attack state plays, then the gun's two, which GUN plays.
 	enum class ATTACK { SCISSORS, BLADE_SLAM, JUMP_SCISSORS, JUMP_PRESS, STOMP, TAIL_SWEEP, TAIL_SLAM, SHOTGUN, SPIN_FIRE };
 
-	// The armour plates, in the order of 0560/0561's stomp flags (FreeArg 1-6): the right toes, then the left. Each plate
-	// is skinned to its own toe bone.
 	static constexpr uint32 NumArmour = 6;
 	static inline const Char* ArmourBones[NumArmour] = { "bone1570", "bone1586", "bone1602", "bone1826", "bone1842", "bone1858" };
-	// 0520's hit spheres (MonsterAOE children Em8000TailAoe0..): five down the tail, its tip, and one round the feet.
 	static constexpr uint32 NumTailSpheres = 7;
-	// 0530 AttackTrack f72-80: a box without a part (on the root) 2 m up and 14 m ahead, 2 x 2 x 10 (half extents) long
-	// ahead, where the tail lands (MonsterAOE child Em8000TailSlamAoe). Its f65-75 spheres are 0520's on the tail.
 	static constexpr Float SlamReach = 14.f;
 	static constexpr Float SlamHeight = 2.f;
 	static inline const Vector3 SlamExtents{ 2.f, 2.f, 10.f };
-	// 0556 AttackTrack f10-17 on bone175: a 1.6 x 5 x 2 box (half extents) 2 m in from the drill's end along the tail, so
-	// it reaches 3 m past the end and 7 m back up the tail (MonsterAOE child Em8000StabAoe).
 	static constexpr Float StabInset = 2.f;
 	static inline const Vector3 StabExtents{ 1.6f, 5.f, 2.f };
 
@@ -133,14 +115,10 @@ public:
 	ATTACK Get_NextAttack() const { return m_NextAttack; }
 	void Set_NextAttack(ATTACK attack) { m_NextAttack = attack; }
 	Bool Is_ArmourBroken(uint32 index) const { return index < NumArmour && m_ArmourHp[index] <= 0.f; }
-	// HP fell to RageHpRatio: the idle state turns it into the ball (StateEm8000_Ball) once the attack in hand ends.
 	Bool Is_BallDue() const { return m_BallDue && !m_BallForm; }
 	Bool Is_BallForm() const { return m_BallForm; }
 	// 0540 sheds the plates still on: they take no more hits and break no dizzy spell.
 	void Enter_BallForm();
-	// The fight's music (Emil - Despair, cut from the OST like the level music: the file's end runs on into
-	// BgmLoopStartMs). The entrance fades the level's music out as it starts and brings this in when it ends; the death
-	// fades this out and the level's music back in.
 	static void Start_Bgm();
 	static constexpr SOUNDCHANNEL BgmChannel = SOUNDCHANNEL::CHANNEL_23;
 	static constexpr Float BgmVolume = 0.32f;		// level with the boss opera (BGM_Bt_Opera at 0.5)
@@ -148,8 +126,6 @@ public:
 	static constexpr Float BgmFadeOutTime = 3.f;
 
 public:
-	// Inspector: the boss's HP (em8000BaseInfo HP_10000), each plate's HP, how long it stays dizzy and how much harder the
-	// body is hurt meanwhile.
 	Float Get_MaxHp() const { return m_MaxHp; }
 	void Set_MaxHp(Float maxHp) { m_MaxHp = maxHp; m_Hp = maxHp; }
 	Float Get_ArmourHp() const { return m_ArmourMaxHp; }
@@ -158,8 +134,6 @@ public:
 	void Set_GroggyTime(Float seconds) { m_GroggyTime = seconds; }
 	Float Get_GroggyDamageScale() const { return m_GroggyDamageScale; }
 	void Set_GroggyDamageScale(Float scale) { m_GroggyDamageScale = scale; }
-	// Inspector: how far the stomps' rings run, the jump press's shockwave on the floor, the eye laser's width and its
-	// length (down to the floor and on along it).
 	Float Get_StompRingRadius() const { return m_StompRingRadius; }
 	void Set_StompRingRadius(Float radius) { m_StompRingRadius = radius; }
 	Float Get_PressAreaRadius() const { return m_PressAreaRadius; }
@@ -168,7 +142,6 @@ public:
 	void Set_LaserWidth(Float width) { m_LaserWidth = width; }
 	Float Get_LaserLength() const { return m_LaserLength; }
 	void Set_LaserLength(Float length) { m_LaserLength = length; }
-	// Inspector: how fast it turns on the spot (degrees a second) to keep its tail end on the player while it shoots.
 	Float Get_TailTurnSpeed() const { return m_TailTurnSpeed; }
 	void Set_TailTurnSpeed(Float degrees) { m_TailTurnSpeed = degrees; }
 	// Inspector: the share of MaxHp at or under which it turns into the ball for good.
@@ -177,7 +150,6 @@ public:
 	// Inspector: how much higher than the clip's own 10 m the ball's jump press (054A) goes.
 	Float Get_BallPressLift() const { return m_BallPressLift; }
 	void Set_BallPressLift(Float height) { m_BallPressLift = height; }
-	// Inspector: how far (degrees off the clip's pose) and how fast (degrees a second) the eye turns to keep on the player.
 	Float Get_EyeTrackAngle() const { return m_EyeTrackAngle; }
 	void Set_EyeTrackAngle(Float degrees) { m_EyeTrackAngle = degrees; }
 	Float Get_EyeTrackSpeed() const { return m_EyeTrackSpeed; }
@@ -202,7 +174,7 @@ private:
 	array<Weak<MonsterHitBox>, NumArmour> m_ArmourHitBoxes{};
 	array<Float, NumArmour> m_ArmourHp{};
 	uint32 m_BrokenArmour{};
-	Bool m_GroggyDue{ false };		// a third plate broke; the dizzy spell starts on the next update
+	Bool m_GroggyDue{ false };
 	Bool m_BallDue{ false };
 	Bool m_BallForm{ false };
 	ATTACK m_NextAttack{ ATTACK::JUMP_PRESS };
@@ -210,14 +182,12 @@ private:
 	Float m_ArmourMaxHp{ 600.f };
 	Float m_GroggyTime{ 5.f };
 	Float m_GroggyDamageScale{ 2.f };
-	Float m_StompRingRadius{ 32.f };	// EmInfo stomp MAX_2200 was 22; farther on request (2026-10-15)
-	Float m_PressAreaRadius{ 26.f };	// 0500 seq: ground boxes of half extent 13; twice that on request (2026-10-16)
+	Float m_StompRingRadius{ 32.f };
+	Float m_PressAreaRadius{ 26.f };
 	Float m_LaserWidth{ 2.f };			// on request (2026-10-15); Em3000's beams are 0.7
 	Float m_LaserLength{ 80.f };
-	Float m_TailTurnSpeed{ 40.f };		// "not that fast" (2026-10-15); TURNRATE_0.03 would be about 100
+	Float m_TailTurnSpeed{ 40.f };
 	Float m_RageHpRatio{ 0.3f };		// "HP 30% 이하" (2026-10-16)
-	// "at least as high as pl's double jump and air attack" (2026-10-16): a double jump reaches 7.5 m from the top of the
-	// first and about 15 m pressed early, where the air combo hovers; the ball's underside then clears 16 m.
 	Float m_BallPressLift{ 6.f };
 	// "always looking at the player" (2026-10-16); not source data.
 	Float m_EyeTrackAngle{ 60.f };

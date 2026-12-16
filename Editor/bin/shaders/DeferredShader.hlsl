@@ -1,9 +1,6 @@
 #include "EngineShaderDefine.hlsli"
 #include "EngineShaderMaterial.hlsli"
 
-// ObjectBuffer g_WorldMatrix places the screen quad, ScreenBuffer projects it.
-// CameraBuffer is the scene camera of the view being lit, LightBuffer the light being drawn.
-
 texture2D g_Texture;
 texture2D g_DiffuseTexture;
 texture2D g_NormalTexture;
@@ -12,7 +9,6 @@ texture2D g_MaterialTexture;
 texture2D g_DepthTexture;
 texture2D g_SpecularTexture;
 texture2D g_AOTexture;              // RT_AO, SSAO after blur
-// g_ShadowTexture, the shadow nodes and PointClampSampler/ShadowSampler come from the engine hlsli.
 
 struct VS_IN
 {
@@ -72,10 +68,6 @@ PS_LIGHT_OUT PS_Directional(VS_OUT input)
     return output;
 }
 
-// One point light (lamp, neon) added over the whole screen: diffuse and GGX specular, no ambient, no shadow.
-// The falloff is inverse-square in units of the range (POINT_FALLOFF: half the color at 0.58 of the range),
-// windowed to reach 0 at g_LightRange, so the color is the brightness at the light and a wider range lights a
-// wider pool, as the original area lights (GAD m_distance) do. Pixels past the range are skipped.
 static const float POINT_FALLOFF = 3.f;
 
 float Node_PointAttenuation(float distance)
@@ -85,16 +77,11 @@ float Node_PointAttenuation(float distance)
     return window * window / (1.f + POINT_FALLOFF * ratio * ratio);
 }
 
-// A spot light's cone around g_LightDir: 1 inside the inner cone, easing to 0 at the outer one (g_LightSpot.xy are
-// their cosines). fromLight is normalized.
 float Node_SpotCone(float3 fromLight)
 {
     return smoothstep(g_LightSpot.x, g_LightSpot.y, dot(fromLight, normalize(g_LightDir.xyz)));
 }
 
-// Diffuse and GGX specular of the point or spot light on this pixel's surface; 0 past the range. Metals (A2's hair, mask
-// 0.97) take no diffuse, so with the GGX highlight alone they read black inside a lit pool; as under the sun
-// (Node_DirectionalLight) they also reflect the surroundings, here as bright as this light makes the pixel.
 PS_LIGHT_OUT Node_LocalLight(float2 texcoord, float3 worldPosition, bool spot)
 {
     PS_LIGHT_OUT output;
@@ -132,12 +119,6 @@ PS_LIGHT_OUT PS_Point(VS_OUT input)
 static const uint SPOT_BEAM_STEPS = 24;
 static const float SPOT_BEAM_PHASE_G = 0.3f;
 
-// One spot light (a stage spot): the point light narrowed to its cone, and with g_LightSpot.z > 0 its beam, the light
-// the air inside the cone scatters toward the eye along this pixel's view ray up to the surface: the sum of cone *
-// falloff * Henyey-Greenstein phase over the steps, times the scattering and the step. Only the part of the ray inside
-// the range sphere and in front of the light is marched, from a start jittered per pixel (interleaved gradient noise,
-// as the sun's volumetric). The beam is light reaching the eye rather than the surface, so it goes to the specular
-// target, which the composite adds without the albedo. It has no shadow: it passes through whatever stands in the cone.
 PS_LIGHT_OUT PS_Spot(VS_OUT input)
 {
     const float depth = g_DepthTexture.Sample(PointClampSampler, input.texcoord).r;
@@ -199,9 +180,6 @@ float4 PS_Combined(VS_OUT input) : SV_TARGET0
     float4 shade = g_ShadeTexture.Sample(LinearClampSampler, input.texcoord);
     float4 specular = g_SpecularTexture.Sample(LinearClampSampler, input.texcoord);
     float4 material = g_MaterialTexture.Sample(LinearClampSampler, input.texcoord);
-    // The G-buffer diffuse target clears to zero, so alpha 0 means no geometry was written
-    // here. This pass runs with no depth test and no blending, so without the clip it would
-    // overwrite whatever the PRIORITY group already drew - the sky box - with black.
     clip(diffuse.a - 0.0001f);
     return float4(Node_ToneMap(Node_CombineLighting(diffuse.rgb, material.r, material.b, shade.rgb, specular.rgb)), diffuse.a);
 }
@@ -289,8 +267,6 @@ float PS_SSAO_Blur(VS_OUT input) : SV_TARGET0
     return weightSum > 0.f ? sum / weightSum : 1.f;
 }
 
-// 가림 컬링: 줄인 깊이 텍셀 하나가 덮는 8×8(OCCLUSION_DEPTH_BLOCK) View 픽셀 중 가장 먼 깊이.
-// 화면 밖 Load는 0이라 최댓값에 끼지 않는다.
 float PS_DepthReduce(VS_OUT input) : SV_TARGET0
 {
     const int2 origin = int2(input.position.xy) * 8;

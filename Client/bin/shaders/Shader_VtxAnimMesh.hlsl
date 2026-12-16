@@ -4,17 +4,9 @@
 #include "EngineShaderNoise.hlsli"
 #include "EngineShaderVertex.hlsli"
 
-// Player texture slot beyond the engine's (pl0000.json "textures" keys; g_DetailNormalMap is an engine slot).
-//   W_PBS  : g_DetailNormalMap = 1DC3217F
-//   W_Skin : g_DetailNormalMap = 6E40EC01, g_CurvatureMap = 0906BE84
 Texture2D g_CurvatureMap;
 float4 g_GhostColor = float4(1.f, 1.f, 1.f, 1.f);
 float g_GhostAlpha = 1.f;
-
-// Every material value comes from the material settings "parameters" through MaterialBuffer:
-// g_BaseColorTint, g_EmissiveColor/Intensity, g_OpacityMaskClipValue, g_NormalStrength,
-// g_Metallic/g_Roughness overrides (g_MaterialFlags), metalness/roughness/AO scales,
-// g_DetailNormalTile, g_DetailNormalWeight, g_Intensity. The passes hold no material constants.
 
 struct VS_OUT
 {
@@ -37,7 +29,6 @@ VS_OUT VS_Main(VTXANIMMESH input)
     return output;
 }
 
-// Default_Pass / AlphaBlend / ShadowCompatible: models without settings, and the generic mask graph.
 PS_GBUFFER_OUT PS_Main(VS_OUT input)
 {
     float4 albedo = Node_MaterialBaseColor(input.texcoord);
@@ -49,12 +40,6 @@ PS_GBUFFER_OUT PS_Main(VS_OUT input)
     return Node_WriteGBuffer(surface);
 }
 
-// PL_PBS - W_PBS (PBS00_XXXXX)
-//   Albedo -> Base Color, MaskMap -> Invert Green -> R Metallic, G Roughness, B material AO (RT_MATERIAL.b; the
-//   .blend multiplies B into Base Color, the game packs it as occlusion: Node_ApplyMaterialAO)
-//   NormalMap + DetailNormalMap(x g_DetailNormalTile) x MaskMap.A x g_DetailNormalWeight -> Normal
-//   The .blend reads this mask as sRGB, so the preset sets maskSrgb (Node_MaterialMask decodes RGB).
-//   Weapons use the same PBS00 graph in Shader_VtxAnimMesh_Weapon.hlsl (pass WP_PBS).
 PS_GBUFFER_OUT PS_PBS(VS_OUT input)
 {
     const float2 uv = input.texcoord;
@@ -75,9 +60,6 @@ PS_GBUFFER_OUT PS_PBS(VS_OUT input)
     return Node_WriteGBuffer(surface);
 }
 
-// PL_Cloth - W_Cloth, W_Cloth_satin, W_Cloth_tights (CLT00_XXXXX)
-//   Albedo -> Base Color, MaskMap -> Invert Green -> R Metallic, G Roughness, NormalMap -> Normal
-//   As in pl0000.blend: mask R drives Metallic (no override), two-sided (backface culling off).
 PS_GBUFFER_OUT PS_Cloth(VS_OUT input, bool isFrontFace : SV_IsFrontFace)
 {
     const float2 uv = input.texcoord;
@@ -94,12 +76,6 @@ PS_GBUFFER_OUT PS_Cloth(VS_OUT input, bool isFrontFace : SV_IsFrontFace)
     return Node_WriteGBuffer(surface);
 }
 
-// PL_Skin - W_Skin (SKN00_XXXXX)
-//   Albedo -> Base Color, MaskMap -> Invert Green -> R Metallic, G Roughness
-//   Mix(DetailNormal x g_DetailNormalTile, NormalMap, g_DetailNormalWeight) -> Normal Map -> Normal
-//   CurvatureMap R x G -> Subsurface weight, stored in RT_MATERIAL.a (lighting does not read it yet)
-// PL_A2_Skin - A2 skins (PL_0100_Skin1, PL_0000_Skin in pl0100): the same graph; the A2 preset sets the
-//   source g_DetailNormalTile (50 / 20), which the 2B preset leaves at 1.
 PS_GBUFFER_OUT PS_Skin(VS_OUT input)
 {
     const float2 uv = input.texcoord;
@@ -133,10 +109,6 @@ PS_GBUFFER_OUT PS_Skin(VS_OUT input)
     return output;
 }
 
-// PL_Hair - W_HairEyelash, W_Hair00, W_Hair02 (Hair01_XXXXX)
-//   Albedo -> Base Color, Albedo.A -> alpha test (preset clip 0.5 = g_1BitMask)
-//   MaskMap Color -> Metallic, Roughness 0.5 (Principled default), as in pl0000.blend (no overrides).
-//   Two-sided: the normal faces the camera (Node_TwoSidedNormal), not SV_IsFrontFace.
 PS_GBUFFER_OUT PS_Hair(VS_OUT input)
 {
     const float2 uv = input.texcoord;
@@ -153,11 +125,6 @@ PS_GBUFFER_OUT PS_Hair(VS_OUT input)
     return Node_WriteGBuffer(surface);
 }
 
-// PL_Eye - PL_0000_Eye (Eye00_XXXXX)
-//   Albedo -> Base Color, MaskMap -> Invert Green -> R Metallic, G Roughness, NormalMap -> Normal
-//   pl0000.blend uses the mask values directly (no overrides).
-// PL_PBS20 - A2_Hotshader_shl000 (PBS20_XXXXX, A2 body): pl0100.blend builds the same graph (mask
-//   Non-Color, no B multiply, no detail normal), so it shares PS_Eye. g_SpreadPatternMap is not in the .blend.
 PS_GBUFFER_OUT PS_Eye(VS_OUT input)
 {
     const float2 uv = input.texcoord;
@@ -172,16 +139,12 @@ PS_GBUFFER_OUT PS_Eye(VS_OUT input)
     return Node_WriteGBuffer(surface);
 }
 
-// PL_Multiply - eyeshadow1 (CNS00_XXXXX, Technique "Multiplication")
-//   Albedo x tint multiplies the skin albedo already in RT_DIFFUSE (BS_GBufferMultiply),
-//   scaled by g_Intensity. Targets 1-3 are write-masked, so the skin normal/material/depth stay.
 PS_GBUFFER_OUT PS_Multiply(VS_OUT input)
 {
     const float4 albedo = g_AlbedoMap.Sample(LinearWrapSampler, input.texcoord) * g_BaseColorTint;
     return Node_WriteGBufferMultiply(albedo.rgb, albedo.a * g_Intensity);
 }
 
-// ShadowCompatible: cascaded shadow map depth (Renderer shadow pass), material alpha clip only.
 void PS_ShadowDepth(VS_OUT input)
 {
     Node_ShadowDepthClip(input.texcoord);
@@ -198,16 +161,10 @@ float4 PS_Ghost(VS_OUT input) : SV_TARGET0
     return Node_EffectToLinear(float4(color, alpha));
 }
 
-// Shatter: a dying machine (Em0010Body::Begin_Shatter) breaks into its parts. The pose is frozen and every
-// vertex follows the part of its dominant bone: the part's posed centre (bind-space g_PartCenters through that
-// bone's skinning matrix) flies out from g_ShatterCenter (world), tumbles, falls, scrapes to a stop on the ground the
-// body stood on, and from ShatterDissolveStart is eaten away by the Burn noise (each part a little later than the last,
-// a hot band along the line) until g_ShatterDuration. PS_Shatter (after the Burn section, whose noise it uses) is PS_Main
-// plus the dissolve, so the parts keep their material.
 float g_ShatterTime;
-float g_ShatterDuration;        // s; every user binds its own (the effect is shared): small machines 1.5, Em3000 longer
+float g_ShatterDuration;
 float3 g_ShatterCenter;
-uint g_ShatterSeed;             // per mesh, so equal palette slots of different meshes fly differently
+uint g_ShatterSeed;
 float4 g_PartCenters[256];      // Model::Get_MeshPartCenters, palette order
 
 static const float ShatterDissolveStart = 0.6f;   // share of g_ShatterDuration
@@ -255,9 +212,6 @@ VS_SHATTER_OUT VS_Shatter(VTXANIMMESH input)
     return output;
 }
 
-// A triangle flies whole with one part: on a smoothly skinned joint its corners lean on different bones, and moving
-// each corner with its own part stretched the triangle between two flying pieces (em0000, em3004). The part two corners
-// share wins; three different parts take the first corner's.
 [maxvertexcount(3)]
 void GS_Shatter(triangle VS_SHATTER_OUT input[3], inout TriangleStream<GS_SHATTER_OUT> stream)
 {
@@ -272,8 +226,6 @@ void GS_Shatter(triangle VS_SHATTER_OUT input[3], inout TriangleStream<GS_SHATTE
     outward.y = 0.f;
     outward = dot(outward, outward) > 1e-6f ? normalize(outward) : float3(1.f, 0.f, 0.f);
     const float3 velocity = normalize(outward + (random - 0.5f) * 0.9f + float3(0.f, 1.1f, 0.f)) * lerp(3.f, 7.f, random.x);
-    // The parts land where the body stood instead of falling through the floor: each flies until its centre comes down
-    // to the ground, then stops tumbling and scrapes along it, slowed by ShatterFriction to a stop.
     const float ground = g_ShatterCenter.y - ShatterGroundOffset + 0.05f;
     const float drop = max(pivot.y - ground, 0.f);
     const float landing = (velocity.y + sqrt(velocity.y * velocity.y + 19.6f * drop)) / 9.8f;
@@ -306,11 +258,6 @@ void GS_Shatter(triangle VS_SHATTER_OUT input[3], inout TriangleStream<GS_SHATTE
     }
 }
 
-// Crack: a dying machine (Em0010Body::Begin_Crack) glows with orange fissures that spread over its body
-// before it bursts. Drawn a second time additively in the late forward pass (WORLDUI) with VS_Main, so it
-// matches the lit body's depth. The fissures are Voronoi cell borders in texture space; a cell lights up once
-// g_CrackProgress passes its random threshold (at most CrackCoverage of them), and UV seams break the lines
-// into short dashes.
 float g_CrackProgress;
 float g_CrackTime;
 
@@ -336,10 +283,6 @@ float4 PS_Crack(VS_OUT input) : SV_TARGET0
     return Node_EffectToLinear(float4(color, 0.f));
 }
 
-// Burn / BurnEdge: cloth burning away (Em3000Parts::Begin_Burn, em3000's head cloth and skirt at the phase 1 stagger).
-// Noise in texture space rises past g_BurnProgress (0 whole .. 1 gone): Burn draws the PBS surface where the noise is
-// still above it, charred black just above the line; BurnEdge adds the glowing band along the line into RT_EMISSIVE
-// (RENDERGROUP::EMISSIVE, as EM_Eye), so it blooms. Both are two-sided like the cloth.
 float g_BurnProgress;
 
 static const float BurnNoisePerUV = 9.f;       // base noise cells per texture-space unit
@@ -349,7 +292,6 @@ static const float3 BurnEdgeColor = float3(3.2f, 1.1f, 0.25f);
 
 float Burn_Noise(float2 uv)
 {
-    // The engine fBm channel, in 0..1, so progress 1 leaves nothing. Its tile holds 8 base cells.
     return g_NoiseTexture2D.SampleLevel(LinearWrapSampler, uv * (BurnNoisePerUV / 8.f), 0.f).g;
 }
 
@@ -411,11 +353,6 @@ PS_GBUFFER_OUT PS_Shatter(GS_SHATTER_OUT input)
     return Node_WriteGBuffer(surface);
 }
 
-// Pass 0-2 keep their original order: Phase5GateVerifier checks Default_Pass, AlphaBlend and
-// ShadowCompatible by index. New passes go after them and are looked up by name.
-// EM_Eye: a machine's eyes (EmTelegraph::Render_Eyes) drawn again into RT_EMISSIVE (RENDERGROUP::EMISSIVE) with
-// VS_Main, so the glow is the skinned eye itself and moves with it. The material's g_EmissiveMap marks the eyes
-// (authored per model); a mesh without one draws nothing. g_EyeColor is HDR: the grade adds it and blooms it.
 float4 g_EyeColor;
 
 float4 PS_EmEye(VS_OUT input) : SV_TARGET0

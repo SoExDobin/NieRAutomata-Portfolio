@@ -46,7 +46,7 @@ void StateEm3004_Fall::Update(Float timeDelta)
 		if (!GAME_INSTANCE->Raycast_Physics(position, -Vector3::UnitY, FloorProbe, floor))
 		{
 			LOG_WARN(L"Em3004 {}: no floor below the drop", m_Owner.lock()->Get_Name());
-			Land();		// nothing below: the movement drops it as it would any spawn
+			Land();
 			return;
 		}
 		m_FloorY = floor.y;
@@ -70,11 +70,9 @@ void StateEm3004_Fall::Update(Float timeDelta)
 
 void StateEm3004_Fall::StateExitInvoke()
 {
-	// Cut short (it burst in the air): the next state's movement data, not flying, drops what is left.
 	Land();
 }
 
-// The clip plays on from its first frame; from the next update the movement collides again (its controller starts here).
 void StateEm3004_Fall::Land()
 {
 	m_Dropping = false;

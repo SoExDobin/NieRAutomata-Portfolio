@@ -19,7 +19,6 @@ public:
 	ComPtr<ID3D11ShaderResourceView> Get_ShaderResourceView() const { return m_ShaderResourceView; }
 	HRESULT Bind_ShaderResource(const Shared<Shader>& shader, const Char* constantName) const;
 	void Clear_RenderTarget() const;
-	// Copies a texture of the same size and format (the screen the renderer is drawing to) into this target.
 	HRESULT Copy_From(ID3D11Resource* source) const;
 	Shared<RenderTarget> Create_Resized(uint32 width, uint32 height) const;
 	Bool Has_Size(uint32 width, uint32 height) const;

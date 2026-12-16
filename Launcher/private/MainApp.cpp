@@ -13,8 +13,6 @@
 
 namespace
 {
-	/* Editor MenuBar의 DebugToggles와 같은 배치: F1 프레임 표시(따로 처리), F2~F3 디버그 그리기(Debug만), F4~F7 최적화,
-	   Ctrl+F1~F9 렌더 타깃·셰이딩(Ctrl+F1 MRT 미리보기는 Debug만). 켜고 끈 FPS 차이를 Release에서도 보일 수 있게 둔다. */
 	struct HOT_KEY
 	{
 		uByte key;
@@ -68,8 +66,6 @@ namespace
 	}
 
 #ifdef _DEBUG
-	// Ctrl+F1 타일 이름: Renderer가 타일을 그리는 표(RenderTargetDebugTiles)로 같은 View 픽셀 자리에 쓴다(Editor는 ImGui로 붙인다).
-	// 레이블은 '\n'마다 한 줄이고, 타일 폭보다 긴 줄만 단어 단위로 다시 나눈다.
 	void Draw_RenderTargetLabels()
 	{
 		if (!GAME_INSTANCE->Get_RenderTargetDebug())
@@ -148,8 +144,6 @@ HRESULT MainApp::Initialize()
 	             windowRect.right - windowRect.left,
 	             windowRect.bottom - windowRect.top, SWP_SHOWWINDOW);
 #else
-	/* 테두리 없는 전체 화면 창으로 시작한다(Alt+Enter로 창 모드와 오간다, Set_Fullscreen). 독점 전체 화면은 창이 모니터
-	   크기(예: 2560x1440)로 바뀌어도 WM_SIZE → ResizeBuffers가 없어 스왑 체인이 화면에 나오지 않았다(흰 창). */
 	g_EngineDesc.winMode = WINMODE::WIN;
 	Set_Fullscreen(true);
 #endif
@@ -157,11 +151,6 @@ HRESULT MainApp::Initialize()
 	g_EngineDesc.useOffscreenRendering = false;
 	g_EngineDesc.renderTargetCount = 0;
 
-	/* 화면 확인용 캡처: NIER_SHOT="<level> <seconds> [rt] [stats] [noibl] [place x y z yaw pitch distance] [face yaw]"이면 그 레벨로 시작해
-	   그 레벨에 들어간 뒤 seconds가 지나면 rt(Ctrl+F1 타일, Debug만)·stats(F1 표시)를 켜고 1초 뒤 백버퍼를 저장한 다음 종료한다(Save_BackBuffer).
-	   place는 플레이어를 그 자리에 세우고 3인칭 카메라는 평소처럼 플레이어를 따르되 궤도만 yaw·pitch·distance로 준다.
-	   값은 PerfCapture/views.txt 한 줄의 앞부분(레벨 다음 6개)과 face 그대로다. face가 없으면 등이 카메라 쪽이다.
-	   통신 대화나 연출이 카메라를 잡고 있는 동안은 seconds를 세지 않는다. 키보드·마우스 입력은 받지 않아 찍는 동안 PC를 써도 구도가 같다. */
 	if (wchar_t shot[128]{}; GetEnvironmentVariableW(L"NIER_SHOT", shot, static_cast<DWORD>(std::size(shot))) > 0)
 	{
 		std::wistringstream args(shot);
@@ -329,8 +318,6 @@ void MainApp::Render()
 	GAME_INSTANCE->Present();
 }
 
-/* 전체 화면: 테두리 없는 창을 모니터에 꽉 채운다. 창 모드: 클라이언트를 EngineDesc 해상도로(작업 영역에 안 들어가면
-   비율을 지켜 줄여) 작업 영역 가운데에 둔다. 스왑 체인 버퍼는 그대로라 DXGI_SCALING_STRETCH가 창 크기에 맞춰 늘린다. */
 void MainApp::Set_Fullscreen(Bool fullscreen)
 {
 	MONITORINFO monitor{ sizeof(MONITORINFO) };

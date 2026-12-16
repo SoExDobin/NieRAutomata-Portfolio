@@ -12,10 +12,6 @@
 
 namespace
 {
-	// The cuts in the stage's frame (x right, toward the building; y up; z forward, toward the player's way in). The boss
-	// hangs some 46 m to the right, 26 m up at (500, -10) (its wall); the aims on the head follow the body (bone3) through
-	// the jump. The eyes stand where no tree or bank is between them and the boss (the tiles' bgd00b / bg2043 props and
-	// COL, checked by script), as the trees round the landing hid it from the first spots.
 	const EmCutscene::SHOT Shots[]
 	{
 		// From the way in: the building and the boss hanging on it.
@@ -37,7 +33,6 @@ StateEm8000_Intro::StateEm8000_Intro(const wstring& tag, const Shared<Em8000>& o
 
 Bool StateEm8000_Intro::StateEnterInvoke()
 {
-	// Entered while the boss is still being made, before the scene places it: it hangs on its first update.
 	m_Hanging = false;
 	m_Time = 0.f;
 	Play(ANIM::IDLE, true, 0.f);
@@ -71,7 +66,6 @@ void StateEm8000_Intro::Update(Float timeDelta)
 	}
 	if (Is_Playing(ANIM::INTRO_JUMP))
 	{
-		// The jump's root motion moves the boss straight (the controller only finds the floor under it).
 		const Shared<Transform> transform = owner->Get_Transform();
 		const Vector3 delta = owner->Get_BodyModelTransform().position;
 		transform->Set_Position(transform->Get_Position() +
@@ -94,8 +88,6 @@ void StateEm8000_Intro::StateExitInvoke()
 	}
 	Set_ChildAt(L"Em8000Sight", Vector3::Zero);
 	m_Cutscene.End();
-	// Landed or cut short, the fight starts with its music and the WARNING, which shows the bar as it lands in it;
-	// killed on the wall, the death brings the level's music back.
 	if (const Shared<Em8000> owner = m_Owner.lock(); owner && !owner->Is_Dead())
 	{
 		BossAlert::Play(owner);
@@ -117,7 +109,6 @@ void StateEm8000_Intro::Hang()
 	m_Landing = transform->Get_Position();
 	m_BodyBoneIndex = m_Body.lock()->Get_ModelComponent()->Get_BoneIndexByName("bone3");
 
-	// 2051 carries the boss to its side (its look turned a quarter to the right); the wall is the other way.
 	Vector3 look = transform->Get_Look();
 	look.y = 0.f;
 	look.Normalize();
@@ -142,8 +133,6 @@ void StateEm8000_Intro::Hang()
 
 void StateEm8000_Intro::Land()
 {
-	// The clip ends on 0000's first pose turned a quarter round: the boss stands where the body landed and turns to
-	// where it faces, so the idle follows on without a blend.
 	Turn_ToBody();
 	const Shared<Transform> transform = m_Owner.lock()->Get_Transform();
 	transform->Set_Position(transform->Get_Position() + m_BodyShift);

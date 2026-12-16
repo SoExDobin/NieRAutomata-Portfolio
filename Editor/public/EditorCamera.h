@@ -27,9 +27,7 @@ public:
 
 public:
 	HRESULT Bind_EditorMatrix() const;
-	/* Glides to frame a sphere while keeping the current view direction (Unreal-style F focus). */
 	void Focus(const Vector3& center, Float radius);
-	/* Play: takes the game camera's pose and lens each frame, so Pause looks around from where the game was. */
 	void Follow(const Shared<Camera>& camera);
 	/* Play keeps the editing pose and lens; Stop puts them back. */
 	void Hold_EditPose();

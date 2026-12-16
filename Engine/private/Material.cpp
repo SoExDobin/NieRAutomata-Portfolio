@@ -18,7 +18,6 @@ Material::Material(const Material& rhs)
 
 namespace
 {
-	// Material::Load_SharedTexture cache, keyed by the lower-case absolute path. Levels load on a worker thread.
 	std::mutex g_TextureCacheMutex;
 	std::unordered_map<wstring, ComPtr<ID3D11ShaderResourceView>> g_TextureCache;
 
@@ -74,8 +73,6 @@ HRESULT Material::Initialize_Prototype(const MODEL_MATERIAL& materialData)
 		}
 		const string extension = texturePath.extension().string();
 		const wstring textureFilePath = texturePath.wstring();
-		// 컨버터가 저장한 텍스처 파일 이름과 확장자 분리
-		// Model에서 주입해준 디렉토리 경로 + 텍스처 파일명 + 확장자로 절대/상대 경로 완성
 
 		// DirectX 텍스처 로더는 wstring을 요구하므로 변환
 
@@ -225,7 +222,6 @@ HRESULT Material::Load_SharedTexture(ID3D11Device* device, const filesystem::pat
 	if (FAILED(hr))
 		return hr;
 	std::lock_guard lock(g_TextureCacheMutex);
-	// Another thread may have loaded the same file meanwhile; keep the first so both share it.
 	outSRV = g_TextureCache.emplace(std::move(key), srv).first->second;
 	return S_OK;
 }

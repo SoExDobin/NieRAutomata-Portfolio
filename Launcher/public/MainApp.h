@@ -35,8 +35,6 @@ private:
 	Bool m_PrevFrameStatsKey{ false };
 	uint32 m_PrevToggleKeys{};	// HotKeys(MainApp.cpp) 항목마다 한 비트, 키를 누르고 있는 동안 켜진다
 
-	// NIER_SHOT 캡처(Initialize): 시작 레벨에 들어간 뒤 잰 시간, 저장 시각, Ctrl+F1 타일을 켤지, 플레이어를 세울 자리(place)와
-	// 그 뒤를 따르는 카메라 궤도(yaw, pitch, 거리), 플레이어 방향(face).
 	Bool m_Shot{ false };
 	Bool m_ShotRenderTargets{ false };
 	Bool m_ShotPlace{ false };

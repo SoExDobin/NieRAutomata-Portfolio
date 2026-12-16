@@ -68,7 +68,6 @@ void SoundEmitter::Set_FarDistance(Float distance)
 	Restart_Loop();
 }
 
-/* The scene sets the properties and the owner's transform before this, so the loop starts at its placed position. */
 HRESULT SoundEmitter::Post_Load()
 {
 	m_Loaded = true;
@@ -88,7 +87,6 @@ Vector3 SoundEmitter::Get_OwnerPosition() const
 
 void SoundEmitter::Restart_Loop()
 {
-	// Property writes while the scene loads come before the transform; Post_Load starts the loop once.
 	if (!m_Loaded)
 		return;
 	if (m_LoopHandle)

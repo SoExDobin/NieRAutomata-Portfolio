@@ -32,11 +32,6 @@
 
 namespace
 {
-	// The stage spots in the stage frame (x right, y up, z forward toward the entrance, the boss's at the reveal), hung
-	// about 20 m up under the dome ceiling: the source and the aim are offsets from what the spot follows. Two on the
-	// dress from the front and one on the mask follow the boss, one follows the player (lit only once cast), and two stay
-	// on the curtain behind, as the original lights the opera. Their color, cones and beam are Inspector properties of Em3000.
-	// After Cast_StageSpots a spot follows `cast` and aims at castAim instead (the curtain ones turn onto the cast).
 	enum class SPOT_FOLLOW { BOSS, PLAYER, STAGE };
 	struct STAGE_SPOT
 	{
@@ -122,11 +117,8 @@ void Em3000::Priority_Update(Float timeDelta)
 void Em3000::Update(Float timeDelta)
 {
 	m_States->Update_State(timeDelta);
-	// Off once the boss has broken up (StateEm3000_Dead): the wreck lies scattered, with no capsule where it stood.
 	if (m_EmMovement->Is_Active())
 		m_EmMovement->Update_Movement(timeDelta);
-	/* Get_Position reads the world matrix, so it is refreshed after the move. Refreshed before it, the states steered
-	   from the previous frame's spot: the mixer's circle overshot by a frame's step every frame and shook. */
 	m_Transform->Update_WorldMatrix();
 	m_PhysicalZone->Update(*m_Transform->Get_WorldMatrixPtr());
 	Update_StageSpots(timeDelta);
@@ -182,7 +174,6 @@ void Em3000::TakeDamage(const DAMAGE_INFO& dmgInfo)
 
 Bool Em3000::Deflects(const Shared<GameObject>& hitPart) const
 {
-	// The dress's skirt (the body part's sphere) turns Pod shots aside until the phase 1 stagger strips the dress.
 	return hitPart == m_MainBody && !m_IsSecondPhase && !Is_Dead();
 }
 
@@ -232,7 +223,6 @@ void Em3000::Update_StageSpots(Float timeDelta)
 {
 	if (m_StageSpots.empty())
 		return;
-	// The first placement (no time yet) snaps; after that the spots ease after what they follow.
 	const Float follow = timeDelta > 0.f ? 1.f - expf(-StageSpotFollowRate * timeDelta) : 1.f;
 	const auto toStage = [&](const Vector3& offset) {
 		return m_StageRight * offset.x + Vector3::UnitY * offset.y + m_StageForward * offset.z;
@@ -297,17 +287,13 @@ void Em3000::Summon_Puppets()
 	if (!target || m_Puppets.size() >= MaxPuppets)
 		return;
 
-	// Evenly round the player from a random start, so the drops never land on each other. Each point must stand on the
-	// player's floor, short of any wall: past the dome's wall or off its floor it comes in toward the player. Each puppet
-	// starts high enough that the fall clip's first frame hangs its head just under the ceiling, and drops onto that
-	// floor (StateEm3004_Fall).
 	const size_t previousCount = m_Puppets.size();
 	const uint32 count = MaxPuppets - static_cast<uint32>(previousCount);
 	const Vector3 center = target->Get_Transform()->Get_Position();
 	const Vector3 chest = center + Vector3{ 0.f, 1.f, 0.f };
 	Vector3 hit{};
 	if (!GAME_INSTANCE->Raycast_Physics(chest, -Vector3::UnitY, PuppetDropHeight, hit))
-		return;		// the player is off the floor (a long fall): no ring to drop onto
+		return;
 	const Float floorY = hit.y;
 	const Float start = static_cast<Float>(Helper::Random_Double(0., XM_2PI));
 	for (uint32 i = 0; i < count; ++i)
@@ -342,7 +328,6 @@ void Em3000::Summon_Puppets()
 			continue;
 		puppet->Get_Transform()->Set_Position(position);
 		puppet->Get_Transform()->Set_Rotation(Quaternion::CreateFromYawPitchRoll(angle + XM_PI, 0.f, 0.f));
-		// Get_Position reads the world matrix: without this its first update still finds it at the origin.
 		puppet->Get_Transform()->Update_WorldMatrix();
 		puppet->Set_Target(target);
 		m_Puppets.push_back(puppet);
@@ -396,19 +381,16 @@ HRESULT Em3000::Ready_PartObjects()
 	Em3000Parts::EM3000PART_DESC partsDesc{};
 	partsDesc.shaderDesc = animMesh;
 	partsDesc.modelResourceTag = L"em3001";
-	// The two chains on the sides of the head hang from it: em3001's root bone0 sits exactly on em3000's head bone16 at rest.
 	partsDesc.parentModel = m_MainBody->Get_ModelComponent();
 	partsDesc.parentBoneName = "bone16";
 	partsDesc.rootBoneName = "bone0";
 	if (FAILED(Add_Child(Get_LevelIndex(), L"Em3001", L"Em3001", &partsDesc)))
 		return E_FAIL;
 
-	// The puppet strings fanning out from the head: em3002's root bone0 sits on the same head bone.
 	partsDesc.modelResourceTag = L"em3002";
 	if (FAILED(Add_Child(Get_LevelIndex(), L"Em3002", L"Em3002", &partsDesc)))
 		return E_FAIL;
 
-	// The red dress and its hanging puppets are modelled 4.3 m down from their root, which belongs on the pelvis bone0 (4.32 m).
 	partsDesc.modelResourceTag = L"em3003";
 	partsDesc.parentBoneName = "bone0";
 	if (FAILED(Add_Child(Get_LevelIndex(), L"Em3003", L"Em3003", &partsDesc)))
@@ -422,7 +404,6 @@ HRESULT Em3000::Ready_PartObjects()
 	if (FAILED(Add_Child(Get_LevelIndex(), L"MonsterSight", L"Em3000Sight", &sightDesc)))
 		return E_FAIL;
 
-	// Hit volume around the skirt for the front stomp and the blade mixer, switched on by Em3000Body notifies.
 	DAMAGE_INFO bodyAttack{};
 	bodyAttack.attacker = shared_from_this();
 	bodyAttack.attackType = ATK_TYPE::HEAVY;
@@ -443,9 +424,6 @@ HRESULT Em3000::Ready_PartObjects()
 	if (FAILED(Add_Child(Get_LevelIndex(), L"EmLaser", L"EmLaser", &laserDesc)))
 		return E_FAIL;
 
-	// The body part's sphere covers the skirt. This one covers the upper body (torso and head, not the outstretched arms),
-	// carried by the chest bone5 (5.7 m up at rest). Scene documents list factory children in Add_Child order, so new
-	// children go after the existing ones.
 	MonsterHitBox::MONSTER_HITBOX_DESC upperDesc{};
 	upperDesc.model = m_MainBody->Get_ModelComponent();
 	upperDesc.targetBoneName = "bone5";
@@ -454,7 +432,6 @@ HRESULT Em3000::Ready_PartObjects()
 	if (FAILED(Add_Child(Get_LevelIndex(), L"MonsterHitBox", L"Em3000UpperHitBox", &upperDesc)))
 		return E_FAIL;
 
-	// A factory child like Em0010's, so a scene save keeps it under the boss instead of writing a loose root each time.
 	HpBarWorldUI::HP_BAR_WORLD_UI_DESC hpBarDesc{};
 	hpBarDesc.target = static_pointer_cast<Entity>(shared_from_this());
 	// Just over her head, as the reference floats it (the chest bone5 is 5.7 m up at rest).

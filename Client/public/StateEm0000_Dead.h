@@ -3,8 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Collapses (DIE a0190), or is thrown back by a killing blow (DM_BLOW), cracking all the while; then it bursts into parts
-// (Em0000Body::Begin_Shatter) and is destroyed. Same course as Em0010's death.
 class CLIENT_DLL StateEm0000_Dead final : public StateEm0000
 {
 public:

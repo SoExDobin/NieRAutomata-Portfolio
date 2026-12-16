@@ -37,12 +37,6 @@ void SkyBox::Priority_Update(Float timeDelta)
 
 void SkyBox::Follow_Camera()
 {
-	/* The cube has a finite size, so it has to stay centred on the viewer or its edges become
-	   visible and the corners of the view fall outside it. Only the position follows; the
-	   orientation must stay fixed or the sky would turn with the camera.
-
-	   This runs from the render path rather than Priority_Update because the Editor does not
-	   step the engine while stopped, yet it still renders every frame. */
 	const auto camera = GAME_INSTANCE->Get_MainCamera();
 	if (nullptr == camera || nullptr == m_Transform)
 		return;

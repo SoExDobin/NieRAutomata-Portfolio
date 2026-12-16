@@ -7,7 +7,6 @@
 
 namespace
 {
-	// Effect_PodLaserImpact (impact_%d.dds): the 017 smoke burst (64 frames at 50 fps), then single images.
 	constexpr uint32 BurstFrames = 64;
 	enum IMAGE : uint32 { FLASH_STAR = BurstFrames, FLASH, GLYPH, GLYPH_STRIP = GLYPH + 4, NEEDLE, SPIKE, SPARKLE,
 		DEBRIS, EMBER, COLUMN, EVADE_STREAK, IMAGE_COUNT };
@@ -70,8 +69,6 @@ namespace
 				{ Vector2{ u0, 0.f }, Vector2{ u1, 0.f }, Vector2{ u0, 1.f }, Vector2{ u1, 1.f } }, tint, opacity);
 		}
 
-		// Stretched from tail to head and turned about that axis to face the camera.
-		// The images are vertical, so their top (v = 0) is the head.
 		void Axial(uint32 image, const Vector3& tail, const Vector3& head, Float width, const Vector3& tint, Float opacity)
 		{
 			Vector3 side = (head - tail).Cross(cameraPosition - (head + tail) * 0.5f);
@@ -83,7 +80,6 @@ namespace
 		}
 	};
 
-	// Wind: drifts away faster and faster and sways like grass once the burst speed has died down.
 	Vector3 Sway(Float age, Float phase, Float frequency, Float amplitude)
 	{
 		const Float grow = std::min(1.f, age / 0.35f);
@@ -330,7 +326,6 @@ void LaserEffect::Late_Update(Float)
 					Vector3{ 1.f, 1.f, 1.f }, fade * (strip == 2 ? 1.15f : 0.7f));
 			}
 		}
-		// The 017 burst: grey smoke (alpha) and its white-hot glow (additive) for the first moments.
 		const uint32 frame = static_cast<uint32>(age * 50.f);
 		if (!burst.evade && frame < BurstFrames)
 		{
@@ -463,7 +458,6 @@ HRESULT LaserEffect::Render()
 
 void LaserEffect::Submit_RenderGroup()
 {
-	// After the map's transparent pass, like WeaponHalo; depth-tested against the opaque scene.
 	if (!m_Draws.empty()) GAME_INSTANCE->Add_RenderGroup(RENDERGROUP::WORLDUI, shared_from_this());
 }
 

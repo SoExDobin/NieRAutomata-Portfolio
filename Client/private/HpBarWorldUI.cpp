@@ -14,7 +14,6 @@ namespace
 	constexpr Float BarSquareInset = 1.5f;
 	constexpr Float BarSquareSize = 4.f;
 	constexpr Float BarLevelY = 22.f;
-	// The pieces are 1x1 ivory / black (and ivory dots) drawn untinted; the backing only takes an alpha.
 	const Color BarOpaque{ 1.f, 1.f, 1.f, 1.f };
 	const Color BarBacking{ 1.f, 1.f, 1.f, 0.6f };
 	const Color BarTextIvory{ 0.92f, 0.90f, 0.86f, 1.f };
@@ -79,8 +78,6 @@ void HpBarWorldUI::Late_Update(Float timeDelta)
 	if (m_LayoutFailed || (m_Layout.expired() && FAILED(Ready_Layout())))
 		return;
 
-	// Nothing drawn while the target is behind the camera or past HideDistance, or while a cinematic (camera event,
-	// boss cutscene) holds the camera.
 	const Shared<UIPanel> layout = m_Layout.lock();
 	const auto camera = Cast<ThirdPersonCamera>(GAME_INSTANCE->Get_MainCamera());
 	Vector2 position{};
@@ -134,7 +131,6 @@ Float HpBarWorldUI::Get_DistanceAlpha()
 
 HRESULT HpBarWorldUI::Ready_Layout()
 {
-	// The bar stands at the owner's size, whatever rect the scene saved for the old bar (some saved 1x1).
 	m_Transform->Set_LocalScale(m_BarSize.x, m_BarSize.y, 1.f);
 
 	const uint32 level = Get_LevelIndex();
@@ -238,7 +234,6 @@ Shared<Entity> HpBarWorldUI::Resolve_Target()
 
 HRESULT HpBarWorldUI::Ready_Components()
 {
-	// No longer drawn with (the pieces are children); kept because the scene documents list these components.
 	auto shaderDesc = Shader::SHADER_DESC{ VTXTEX::Tag, VTXTEX::Elements, VTXTEX::numElements };
 	m_Shader = Add_Component<Shader>(ETOI(LEVEL::STATIC), &shaderDesc);
 	if (nullptr == m_Shader)

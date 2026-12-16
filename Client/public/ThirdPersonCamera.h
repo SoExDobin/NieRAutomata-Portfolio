@@ -34,8 +34,6 @@ public:
 	void Fixed_Update(Float fixedDelta) override;
 
 public:
-	// A cutscene (the opera boss's entrance) places the camera itself while it holds it. On release the orbit carries on
-	// from the angle the cutscene left, so the camera eases back behind the target instead of cutting.
 	void Hold(Bool hold);
 	Bool Is_Held() const { return m_IsHeld; }
 	// Launcher NIER_SHOT place: 마우스로 돌리고 휠로 줌한 것과 같은 궤도 값을 준다. 거리는 줌 범위로 자른다.

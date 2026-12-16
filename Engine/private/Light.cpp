@@ -6,9 +6,6 @@
 
 namespace
 {
-	/* Screen rectangle a point light can reach: the corners of its range box projected with the bound view's
-	   camera, clamped to the bound viewport. False when the box is entirely off screen. A box reaching behind
-	   the camera covers the whole view, because its projection is not bounded there. */
 	Bool Compute_PointScissor(const LIGHT_DESC& desc, D3D11_RECT& rect)
 	{
 		UINT viewportCount = 1;
@@ -79,15 +76,12 @@ HRESULT Light::Render(const Shared<Shader>& shader, const Shared<VIBuffer_Rect>&
 	lightBuffer.ambient = Srgb_ToLinear(m_LightDesc.ambient);
 	lightBuffer.specular = Srgb_ToLinear(m_LightDesc.specular);
 	lightBuffer.range = m_LightDesc.range;
-	// A spot's beam is in-air light: the froxel volume draws it (Renderer::Render_Volumetric), not this pass.
 	lightBuffer.spot = Float2{ cosf(m_LightDesc.outerCone), cosf(m_LightDesc.innerCone) };
 	if (FAILED(shader->Bind_CBufferData(lightBuffer)))
 		return E_FAIL;
 
 	if (m_LightDesc.type == LIGHT::POINT || m_LightDesc.type == LIGHT::SPOT)
 	{
-		// The Point and Spot passes rasterize with scissor on, so the full-screen quad only shades the light's
-		// rectangle; the range box holds a spot's cone too.
 		D3D11_RECT scissor{};
 		if (!Compute_PointScissor(m_LightDesc, scissor))
 			return S_OK;

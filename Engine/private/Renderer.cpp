@@ -12,7 +12,6 @@ Renderer::Renderer(const ComPtr<ID3D11Device> &device,
     : m_Device(device), m_Context(context) {}
 
 void Renderer::Add_RenderGroup(RENDERGROUP renderGroup, const Shared<GameObject>& gameObject) {
-	// A child that submits itself is drawn in its own group; its parent's traversal skips it (Render_Recursive).
 	if (gameObject->Get_Parent())
 		m_SubmittedChildren.insert(gameObject.get());
 
@@ -25,8 +24,6 @@ void Renderer::Draw() {
 }
 
 void Renderer::Draw_NoClearing(uint32 screenIndex) {
-	/* 프로브 면(Begin_EnvironmentFace)은 가림 깊이와 그림자를 새로 그리지 않는다. 그림자는 앞 View의 정적 그림자만 쓰고
-	   (Bind_Shadow가 캐스케이드 분할을 0으로 둔다), 가림 판정 없이 프러스텀만 본다. */
 	if (m_EnvironmentPass)
 		m_OcclusionView = nullptr;
 	else
@@ -50,8 +47,6 @@ void Renderer::Draw_NoClearing(uint32 screenIndex) {
 	if (FAILED(m_Shader->Bind_CBufferData(screenBuffer)) || FAILED(m_PostShader->Bind_CBufferData(screenBuffer)) ||
 		FAILED(m_BloomShader->Bind_CBufferData(screenBuffer)))
 		return;
-	/* 볼류메트릭은 활성 방향광(LightCB)의 색·방향과, 빔이 있는 켜진 스팟(BeamCB)을 공기 중에 산란시킨다.
-	   둘 다 없는 레벨(타이틀·로딩)은 끈다. 방향광이 없으면 LightCB가 0이라 해 산란과 헤이즈 색은 0이다. */
 	BeamCB beamBuffer{};
 	const LIGHT_DESC* beams[VOLUMETRIC_BEAM_MAX]{};
 	const uint32 beamCount = GAME_INSTANCE->Collect_Beams(beams, VOLUMETRIC_BEAM_MAX);
@@ -80,13 +75,10 @@ void Renderer::Draw_NoClearing(uint32 screenIndex) {
 		m_ColorTint = Color{ 1.f, 1.f, 1.f, 1.f };
 	}
 	PostProcessCB postBuffer{};
-	// Exposure scales linear HDR now; levels tuned it on gamma values, so x^2.2 keeps their brightness. Contrast,
-	// saturation and tint act after the sRGB encode (display space), as tuned.
 	postBuffer.grade = Vector4{ powf((std::max)(m_ColorGrade.x, 0.f), 2.2f), m_ColorGrade.y, m_ColorGrade.z, m_Bloom };
 	postBuffer.tint = Vector4{ m_ColorTint.x, m_ColorTint.y, m_ColorTint.z, 1.f };
 	postBuffer.volumetric = Vector4{ m_VolumetricParams.x, m_VolumetricParams.y, m_VolumetricParams.z, m_VolumetricReady ? 1.f : 0.f };
 	postBuffer.volumetricPhase = Vector4{ VOLUMETRIC_ANISOTROPY, FROXEL_NEAR, VOLUMETRIC_NOISE, VOLUMETRIC_NOISE_SCALE };
-	// Fog colours stay sRGB: Node_ApplyFog decodes the fog colour plus the sun glow once, after adding them.
 	postBuffer.fog = Vector4{ m_FogColor.x, m_FogColor.y, m_FogColor.z, m_FogDistance > 0.f ? m_FogOpacity : 0.f };
 	postBuffer.fogParams = Vector4{ (std::max)(m_FogDistance, 1e-3f), m_FogSunColor.x, m_FogSunColor.y, m_FogSunColor.z };
 	// 그룹은 View를 그리기 전에 다 모여 있으므로, 발광을 그릴지 여기서 안다.
@@ -100,12 +92,9 @@ void Renderer::Draw_NoClearing(uint32 screenIndex) {
 	m_SceneTargetOpen = !m_EnvironmentPass && SUCCEEDED(GAME_INSTANCE->Begin_SceneRenderTarget(RT_HDR));
 	Render_Group(ETOI(RENDERGROUP::PRIORITY));
 
-	/* 프로브는 하늘과 정적 월드(STATIC·DECAL)만 담는다. 움직이는 메시(NONBLEND: 플레이어·적·무기)는 프로브 바로 옆에
-	   있어 큐브 한쪽을 크게 가리고, 그것이 반사·환경광으로 돌아와 자기 자신을 비춘다. */
 	if (!m_EnvironmentPass)
 		Render_Group(ETOI(RENDERGROUP::NONLIGHT));
 
-	// G-buffer: Begin_MultiRenderTarget clears the targets, so STATIC and NONBLEND share one open.
 	if (SUCCEEDED(GAME_INSTANCE->Begin_MultiRenderTarget(MRT_GameObject)))
 	{
 		Render_Group(ETOI(RENDERGROUP::STATIC));
@@ -132,7 +121,6 @@ void Renderer::Draw_NoClearing(uint32 screenIndex) {
 		return;
 
 	Render_Group(ETOI(RENDERGROUP::BLEND));
-	// Distortion samples the finished screen through offsets, so it reads a copy taken here; no copy when nothing distorts.
 	if (!m_RenderGroup[ETOI(RENDERGROUP::DISTORTION)].empty() &&
 		SUCCEEDED(GAME_INSTANCE->Copy_BoundRenderTarget(RT_SCENE)))
 		Render_Group(ETOI(RENDERGROUP::DISTORTION));
@@ -249,7 +237,6 @@ HRESULT Renderer::Initialize(void *arg) {
 	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_EMISSIVE, viewportDesc.Width, viewportDesc.Height,
 		DXGI_FORMAT_R11G11B10_FLOAT, Vector4::Zero)))
 		return E_FAIL;
-	// RT_HDR: the HDR scene until Render_Grade. RT_SCENE: its copy for DISTORTION (same format, so CopyResource works).
 	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_HDR, viewportDesc.Width, viewportDesc.Height,
 		DXGI_FORMAT_R16G16B16A16_FLOAT, Vector4::Zero)))
 		return E_FAIL;
@@ -299,8 +286,6 @@ HRESULT Renderer::Initialize(void *arg) {
 		return E_FAIL;
 #endif
 
-	/* 볼류메트릭 프록셀 볼륨 둘. 화면 해상도와 무관한 고정 크기라 RenderTargetManager 밖에 두고, 컴퓨트 패스가 UAV로
-	   쓰고 다음 패스가 SRV로 읽는다. */
 	D3D11_TEXTURE3D_DESC froxelDesc{};
 	froxelDesc.Width = FROXEL_GRID_X;
 	froxelDesc.Height = FROXEL_GRID_Y;
@@ -322,8 +307,6 @@ HRESULT Renderer::Initialize(void *arg) {
 		return E_FAIL;
 	}
 
-	/* Cascaded shadow map. Depth-only and fixed-size, so it stays out of RenderTargetManager (colour
-	   targets resized per view): the passes write a slice through its DSV, the light pass reads the array. */
 	D3D11_TEXTURE2D_DESC shadowDesc{};
 	shadowDesc.Width = SHADOW_MAP_SIZE;
 	shadowDesc.Height = SHADOW_MAP_SIZE;
@@ -393,8 +376,6 @@ HRESULT Renderer::Initialize(void *arg) {
 	m_PostShader = Shader::Create(m_Device, m_Context, L"shaders/PostProcessShader.hlsl", VTXTEX::Elements, VTXTEX::numElements);
 	m_BloomShader = Shader::Create(m_Device, m_Context, L"shaders/BloomShader.hlsl", VTXTEX::Elements, VTXTEX::numElements);
 
-	/* Every frame goes through Render_Lights, which dereferences both of these. Leaving them
-	   null here turns a load failure into an access violation deep in Shader::Bind_Matrix. */
 	if (nullptr == m_Buffer)
 	{
 		LOG_ERROR(L"Failed to Initialize Renderer: screen quad buffer could not be created");
@@ -424,8 +405,6 @@ HRESULT Renderer::Initialize(void *arg) {
 		return E_FAIL;
 	}
 
-	/* 환경 프로브(IBL). 캡처 큐브는 면마다 RTV로 그리고 GenerateMips로 mip을 채운다. 거른 텍스처는 EnvironmentShader가
-	   UAV로 쓰고 조명 셰이더가 큐브 SRV로 읽는다. View 크기와 상관없는 고정 크기라 RenderTargetManager 밖에 둔다. */
 	m_EnvironmentShader = Shader::Create(m_Device, m_Context, L"shaders/EnvironmentShader.hlsl", VTXTEX::Elements, VTXTEX::numElements);
 	if (nullptr == m_EnvironmentShader)
 	{
@@ -549,7 +528,6 @@ void Renderer::Set_Active(Bool isActive) { EngineManager::Set_Active(isActive); 
 void Renderer::Render_Shadows()
 {
 	m_ShadowReady = false;
-	// The previous view's light pass left the shadow maps bound as PS inputs; they become depth targets here.
 	ID3D11ShaderResourceView* nullViews[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT]{};
 	m_Context->PSSetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullViews);
 	if (!m_Shadow)
@@ -565,8 +543,6 @@ void Renderer::Render_Shadows()
 		return;
 	lightDirection.Normalize();
 
-	/* near/far는 카메라 객체가 아니라 PROJ에서 구한다. Editor 카메라는 행렬만 올린다.
-	   원근 LH 투영: _33 = f/(f-n), _43 = -n·f/(f-n). */
 	const Matrix cameraView = GAME_INSTANCE->Get_Transform(D3DTS::VIEW);
 	const Matrix cameraProj = GAME_INSTANCE->Get_Transform(D3DTS::PROJ);
 	if (cameraProj._34 == 0.f || cameraProj._33 == 0.f || cameraProj._33 == 1.f)
@@ -589,8 +565,6 @@ void Renderer::Render_Shadows()
 	const Matrix toTexture{ 0.5f, 0.f, 0.f, 0.f, 0.f, -0.5f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.5f, 0.5f, 0.f, 1.f };
 	m_ShadowPass = true;
 
-	/* 정적 그림자는 View·카메라와 상관없이 레벨에 한 장이다. 방향광이나 정적 그룹이 바뀔 때만 굽고,
-	   카메라가 움직여도 다시 굽지 않는다. */
 	const size_t staticSignature = Hash_StaticGroup();
 	if (!m_BakedReady || m_BakedLightDirection != lightDirection || m_BakedSignature != staticSignature)
 	{
@@ -609,9 +583,6 @@ void Renderer::Render_Shadows()
 			(1.f - SHADOW_SPLIT_LAMBDA) * (nearZ + (farZ - nearZ) * t);
 	}
 
-	/* 움직이는 캐스터(NONBLEND: 플레이어·적·무기)만 카메라 가까이의 캐스케이드에 매 프레임 그린다.
-	   캐스케이드는 카메라 위치 중심의 구로 맞춘다. View 깊이 d의 프러스텀 모서리는 카메라에서 d·√(1 + tanX² + tanY²)
-	   떨어져 있으므로 이 반경이면 캐스케이드가 맡는 깊이 전부를 덮는다. */
 	const Vector3 cameraPosition = cameraView.Invert().Translation();
 	const Float tanX = 1.f / cameraProj._11;
 	const Float tanY = 1.f / cameraProj._22;
@@ -680,9 +651,6 @@ void Renderer::Render_Shadows()
 
 void Renderer::Bake_StaticShadow(const Vector3& lightDirection, const Vector3& up, const Matrix& toTexture)
 {
-	/* 굽는 범위는 레벨의 정적 충돌(COL) 경계다. 타일 모델 경계에는 수 km 밖의 원경 링·판이 들어 있어 쓰지 않는다.
-	   빛 공간 xy는 받는 쪽(플레이어가 다니는 곳)만 덮으면 되고, 그보다 빛 쪽에 있는 캐스터(높은 건물)는
-	   깊이 여유(SHADOW_CASTER_MARGIN)와 깊이 클립을 끈 래스터라이저가 담는다. */
 	m_BakedReady = false;
 	BoundingBox receivers{};
 	if (!GAME_INSTANCE->Get_StaticCollisionBounds(receivers))
@@ -759,8 +727,6 @@ size_t Renderer::Hash_StaticGroup() const
 
 void Renderer::Render_Deferred() const
 {
-	// The screen quad and the G-buffer inputs are still bound from Render_Lights of this view;
-	// only the light results are new here.
 	if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_Shader, ShadeMap, RT_SHADE)))
 		return;
 	if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_Shader, SpecularMap, RT_SPECULAR)))
@@ -786,8 +752,6 @@ void Renderer::Render_Volumetric() const
 	if (FAILED(m_Buffer->Bind_Resources()))
 		return;
 
-	/* 두 볼륨은 지난 프레임의 화면 보정·디버그 타일에서 SRV로 묶여 있을 수 있다. UAV로 묶기 전에 픽셀·컴퓨트 단계의
-	   SRV를 비워 같은 자원이 읽기·쓰기에 함께 묶이지 않게 한다(다음 패스의 Begin이 필요한 것을 다시 묶는다). */
 	ID3D11ShaderResourceView* const nullSRVs[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT]{};
 	ID3D11UnorderedAccessView* const nullUAV = nullptr;
 	m_Context->PSSetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullSRVs);
@@ -885,8 +849,6 @@ void Renderer::Render_Grade() const
 
 void Renderer::Render_Bloom() const
 {
-	// 안개를 씌운 RT_HDR의 밝은 부분(레벨 블룸 세기를 곱해)과 발광을 가로로 흐려 RT_BLOOM_H에,
-	// 그것을 세로로 흐려 RT_BLOOM에 둔다. 안개는 이 View의 카메라·장면 깊이·활성 방향광이 필요하다.
 	if (FAILED(m_BloomShader->Bind_Matrix(WorldMatrix, &m_WorldMatrix)))
 		return;
 	if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_BloomShader, DefaultMap, RT_HDR)))
@@ -970,8 +932,6 @@ void Renderer::Render_Lights() const
 	if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_Shader, AOMap, RT_AO)))
 		return;
 
-	// Specular rebuilds world positions from depth with this view's scene camera.
-	// The shader has CameraBuffer, so this uploads the whole CameraCB, inverses included.
 	if (FAILED(GAME_INSTANCE->Bind_TransformMatrix(m_Shader, ViewMatrix, D3DTS::VIEW)))
 		return;
 
@@ -992,7 +952,6 @@ void Renderer::Render_Lights() const
 
 HRESULT Renderer::Bind_Shadow(const Shared<Shader>& shader) const
 {
-	// Render_Shadows of this view; strength 0 (shadows off, no light) leaves the light unshadowed.
 	ShadowCB shadowBuffer{};
 	for (uint32 cascade = 0; cascade < SHADOW_CASCADE_COUNT; ++cascade)
 		shadowBuffer.cascadeMatrices[cascade] = m_ShadowMatrices[cascade];
@@ -1033,8 +992,6 @@ HRESULT Renderer::Bind_Environment(const Shared<Shader>& shader) const
 {
 	if (!shader)
 		return E_INVALIDARG;
-	/* 프로브 면은 지난 프로브로 비추지 않는다(반사가 프로브마다 쌓인다). 상수 환경광으로 그리고 톤 매핑 없이 HDR로 둔다.
-	   EnvironmentBuffer가 없는 셰이더는 Bind_CBufferData가 그냥 지나간다. */
 	const Bool ready = m_IBL && m_EnvironmentReady && !m_EnvironmentPass;
 	EnvironmentCB environmentBuffer{};
 	environmentBuffer.params = Vector4{ ready ? 1.f : 0.f, m_EnvironmentPass ? 1.f : 0.f,
@@ -1071,8 +1028,6 @@ Bool Renderer::Begin_EnvironmentFace()
 	if (!(nearZ > 0.f) || !(farZ > nearZ))
 		return false;
 
-	/* 새로 찍기는 면 0에서만 정한다: 아직 없거나, 카메라가 ENVIRONMENT_RECAPTURE_DISTANCE 넘게 옮겼거나, 방향광(방향·색·환경광)이나
-	   정적 그룹이 바뀌었을 때. 한 바퀴(6프레임) 동안은 처음 자리에서 찍어 면끼리 어긋나지 않게 한다. */
 	if (0 == m_EnvironmentFace)
 	{
 		const Vector3 eye = cameraView.Invert().Translation();
@@ -1244,9 +1199,6 @@ void Renderer::Read_OcclusionDepth(OCCLUSION_VIEW& view)
 		view.ready = true;
 		break;
 	}
-	/* 컷처럼 카메라가 한 번에 옮겨지면 그 깊이는 다른 자리에서 본 것이라, 시차 탓에 새 자리에서 드러난 벽·천장까지
-	   가렸다고 판정한다(그 프레임에 하늘이 비친다). 새 자리의 깊이를 읽을 때까지 쓰지 않는다.
-	   제자리 회전은 그 깊이로 다시 투영해도 맞으므로 위치만 본다. */
 	const Vector4 eye = GAME_INSTANCE->Get_CamTransform();
 	view.usable = view.ready && Vector3::Distance(Vector3{ eye.x, eye.y, eye.z }, view.eye) <= OCCLUSION_MAX_EYE_SHIFT;
 }
@@ -1387,9 +1339,6 @@ void Renderer::Render_Group(uint32 groupIndex)
 }
 void Renderer::Render_Recursive(const Shared<GameObject>& object) const
 {
-	/* 움직이는 메시(모델을 단 PartObject: 플레이어·적·무기)는 지금 포즈의 경계로 판정해 보이지 않으면 그리지 않는다.
-	   그림자 패스는 이번 캐스케이드 박스(해 쪽 SHADOW_CASTER_MARGIN 포함), 화면 패스는 카메라 프러스텀과 가림 컬링이다.
-	   그룹(NONBLEND·발광·균열)마다 같은 판정을 하고, 자식은 따로 판정한다. */
 	Bool culled = false;
 	if (m_FrustumCulling && GAMEOBJECTTYPE::PART == object->Get_GameObjectType())
 	{

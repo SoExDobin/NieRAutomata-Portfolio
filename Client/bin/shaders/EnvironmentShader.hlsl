@@ -2,17 +2,6 @@
 #include "EngineShaderCommon.hlsli"
 #include "EngineShaderConstantBuffer.hlsli"
 
-// Image-based lighting textures from the environment probe (Renderer::Filter_Environment, ENVIRONMENT passes).
-// The probe is an HDR cube captured at the camera (Renderer::Begin_EnvironmentFace); EnvironmentBuffer
-// g_EnvironmentFilter carries the values of the pass being dispatched. All passes are compute passes.
-// 1) BrdfLut, once at Initialize: the split-sum environment BRDF, scale and bias of f0 by (NdotV, roughness)
-//    (Karis 2013), GGX with the height-correlated Smith V of direct light (EngineShaderCommon).
-// 2) Prefilter, per mip of the specular cube: the capture convolved with the GGX lobe of that mip's roughness
-//    (N = V = R), importance sampled; each sample reads the capture mip whose texel matches the sample's solid
-//    angle (filtered importance sampling, GPU Gems 3 ch. 20), so a few samples do not alias. Mip 0 is the capture.
-// 3) Irradiance: the cosine-weighted sum of every texel of a small capture mip, weighted by its solid angle, / pi.
-//    Diffuse = albedo * this, the same use as the constant g_LightAmbient it replaces.
-
 TextureCube g_EnvironmentCaptureTexture;    // the probe capture, full mip chain
 RWTexture2DArray<float4> g_EnvironmentOutput; // one mip of a cube: six slices
 RWTexture2D<float2> g_BRDFOutput;           // the BRDF LUT
@@ -20,7 +9,6 @@ RWTexture2D<float2> g_BRDFOutput;           // the BRDF LUT
 static const uint ENVIRONMENT_THREADS = 8;  // ENVIRONMENT_THREAD_GROUP in C++
 static const uint BRDF_SAMPLE_COUNT = 1024;
 
-// Direction through texel uv (0..1, v down) of cube face 0..5 (+X -X +Y -Y +Z -Z), the D3D cube layout.
 float3 Cube_Direction(uint face, float2 uv)
 {
     const float2 st = uv * 2.f - 1.f;
@@ -143,7 +131,6 @@ void CS_Irradiance(uint3 id : SV_DispatchThreadID)
             {
                 const float2 uv = (float2(x, y) + 0.5f) / sourceSize;
                 const float2 st = uv * 2.f - 1.f;
-                // Solid angle of a cube texel: its area on the unit-distance face over the cubed distance.
                 const float solidAngle = texelSpan * texelSpan / pow(1.f + dot(st, st), 1.5f);
                 const float3 direction = Cube_Direction(face, uv);
                 const float cosine = dot(normal, direction);

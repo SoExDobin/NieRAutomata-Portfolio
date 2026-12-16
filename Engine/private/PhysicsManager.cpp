@@ -7,7 +7,6 @@
 
 #include <physx/PxPhysicsAPI.h>
 
-// vcpkg Jolt.lib가 이 정의로 빌드됐다(vcpkg_installed/x64-windows/share/Jolt/JoltConfig.cmake). 어긋나면 VerifyJoltVersionID가 잡는다.
 #define JPH_FLOATING_POINT_EXCEPTIONS_ENABLED
 #define JPH_OBJECT_STREAM
 #include <Jolt/Jolt.h>
@@ -27,8 +26,6 @@ using namespace physx;
 
 namespace
 {
-	/* 소프트바디 시스템의 레이어. 소프트바디는 시스템에 넣지 않으므로 브로드페이즈에는 콜라이더만 있다.
-	   소프트바디는 콜라이더와만 부딪히고, 키네마틱인 콜라이더끼리는 서로 밀지 않는다. */
 	constexpr JPH::ObjectLayer SOFTBODY_LAYER{ 0 };
 	constexpr JPH::ObjectLayer SOFTBODY_COLLIDER_LAYER{ 1 };
 	// 한 프레임에 이보다 길게 돌리지 않는다. 히치 뒤에 소프트바디가 튀지 않게 한다.
@@ -56,8 +53,6 @@ namespace
 		bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override { return a != b; }
 	};
 
-	// 소프트바디와 콜라이더의 그룹 ID는 소프트바디 핸들이다. 자기 콜라이더(천이면 같은 clp의 clh)만 만난다. 레이어만으로는 모든 소프트바디가 모든 콜라이더를
-	// 만나서, em3002 줄이 em3001 사슬의 머리 구(1.1 m) 안에서 시작해 매 프레임 밀려났다 돌아오며 떨렸다.
 	class SoftBodyGroupFilter final : public JPH::GroupFilter
 	{
 	public:
@@ -92,8 +87,6 @@ namespace
 	JPH::Vec3 To_Jolt(const Vector3& vector) { return JPH::Vec3{ vector.x, vector.y, vector.z }; }
 	Vector3 From_Jolt(JPH::Vec3Arg vector) { return Vector3{ vector.GetX(), vector.GetY(), vector.GetZ() }; }
 
-	/// PhysX는 자기 할당자와 에러 콜백을 요구한다. 기본 구현으로 충분하되,
-	/// 에러는 엔진 로그로 넘겨서 조용히 사라지지 않게 한다.
 	PxDefaultAllocator g_Allocator;
 
 	class EngineErrorCallback final : public PxErrorCallback
@@ -111,8 +104,6 @@ namespace
 
 	EngineErrorCallback g_ErrorCallback;
 
-	/* 게임플레이 쿼리 도형 표식. 쿼리 필터 word3에 넣는다. overlap은 word0(레이어)만 쓰므로
-	   이 값은 판정에 끼지 않고, 월드 쿼리가 이 도형을 빼는 데만 쓴다. */
 	constexpr PxU32 QUERY_SHAPE_TAG{ 1u };
 
 	/// 캐릭터 컨트롤러가 게임플레이 볼륨에 걸리지 않게 한다. 캡슐이 자기 공격 판정 구에 막히는 식이다.
@@ -131,8 +122,6 @@ namespace
 
 	WorldOnlyQueryFilter g_WorldOnlyQueryFilter;
 
-	/* 게임플레이 도형끼리의 LayerMask 필터. 기본 필터는 word끼리 AND만 해서 양방향 규칙
-	   (A 마스크에 B 레이어, B 마스크에 A 레이어)을 표현할 수 없으므로 preFilter에서 한다. */
 	class GameplayPairFilter final : public PxQueryFilterCallback
 	{
 	public:
@@ -414,15 +403,10 @@ void PhysicsManager::Simulate_SoftBody(uint32 handle, const vector<Matrix>& join
 	if (reset || timeDelta <= 0.f)
 		return;
 
-	// 원래 자세로 되돌아가는 비율(1/60초 기준). 클립이 정한 천 모양을 얼마나 지킬지다.
-	// 스텝 전에 당긴다. 스텝 뒤에 당기면 몸 콜라이더 안에 있는 원래 자세(em3002 앞천, em3003 치마)로 다시 끌려 들어간 자리를
-	// 그리고, 다음 스텝이 또 밀어내 떨린다. 스텝 전이면 그리는 자리는 언제나 충돌을 푼 뒤다.
 	const Float step = std::min(timeDelta, MAX_SOFTBODY_STEP);
 	auto& vertices = motion->GetVertices();
 	const Float frames = step * 60.f;
 
-	// 바람은 몸체 공간으로 옮겨 스텝 전에 속도에 더한다. 감쇠·최대 거리가 중력과 같이 받아 준다.
-	// 영역 안 정점이 모두 같은 속도를 받으면 다발이 한 덩어리로 밀려 빳빳해 보여서, 세기를 거리 따라 물결치게 한다.
 	struct BODY_WIND { JPH::Vec3 from, axis, velocity; Float axisLengthSq, radiusSq, waveNumber, wavePhase; };
 	JPH::Array<BODY_WIND> bodyWinds;
 	bodyWinds.reserve(winds.size());
@@ -698,11 +682,7 @@ Bool PhysicsManager::Raycast(const Vector3& origin, const Vector3& direction,
 	unitDirection.Normalize();
 
 	PxRaycastBuffer hit;
-	// eMESH_BOTH_SIDES: 삼각형 winding이 뒤집혀 있어도 맞힌다. DirectX(왼손)와
-	// PhysX(오른손)가 만나는 지점이라, 지형이 있는데 레이가 통과하는 사고를 막는다.
 	const PxHitFlags hitFlags = PxHitFlag::eDEFAULT | PxHitFlag::eMESH_BOTH_SIDES;
-	// 정적 액터는 COL 월드 메시뿐이다. 동적(캐릭터 캡슐·게임플레이 볼륨)까지 보면 캡슐 안에서
-	// 쏜 카메라 레이가 거리 0에서 맞고, 지면 레이가 다른 캐릭터 머리를 바닥으로 잡는다.
 	const PxQueryFilterData filterData{ PxQueryFlag::eSTATIC };
 
 	if (!m_Scene->raycast(
@@ -892,8 +872,6 @@ void PhysicsManager::Overlap_QueryShape(uint32 handle, vector<uint32>& outHandle
 	if (nullptr == shape)
 		return;
 
-	// 쿼리 필터 데이터는 비워 두고(기본 word AND 필터를 끄려고) 레이어 규칙은 preFilter가 맡는다.
-	// 월드 메시와 캡슐은 표식(word3)이 없어 preFilter에서 빠진다.
 	constexpr PxU32 MAX_HITS{ 64 };
 	PxOverlapHit hits[MAX_HITS];
 	PxOverlapBuffer buffer{ hits, MAX_HITS };
@@ -952,8 +930,6 @@ void PhysicsManager::Build_StaticDebugMesh(PxRigidStatic* actor, STATIC_DEBUG_ME
 		if (normal.normalize() <= 0.f)
 			continue;
 
-		// 컨트롤러가 서는 바닥, 막히는 벽, 머리를 찧는 천장. 콜라이더 선(초록·빨강)과 헷갈리지 않게 파랑·주황·보라로 칠한다.
-		// 밝기는 면 모양이 보이게 한 방향 빛으로 준다.
 		Vector3 color = normal.y >= floorCos ? Vector3{ 0.2f, 0.45f, 1.f }
 			: normal.y <= -floorCos ? Vector3{ 0.7f, 0.3f, 0.95f } : Vector3{ 1.f, 0.55f, 0.1f };
 		color *= 0.55f + 0.45f * (std::max)(0.f, normal.dot(lightDirection));

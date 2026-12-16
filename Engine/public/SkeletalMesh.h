@@ -15,11 +15,8 @@ public:
 	~SkeletalMesh() override = default;
 
 public:
-	// 모델 인스턴스의 현재 포즈로 스키닝 행렬(오프셋 × 결합)을 out에 채운다. out은 본 수만큼의 공간이 있어야 한다.
-	// 메시는 같은 모델의 인스턴스끼리 공유하므로 결과는 호출한 Model이 들고 있는다.
 	void Fill_BoneMatrices(const vector<Shared<Bone>>& bones, Matrix* out) const;
 	uint32 Get_NumMeshBones() const { return m_NumBones; }
-	/* Bind-space AABB of the vertices each palette bone dominates (largest weight), for posed bounds. */
 	const vector<pair<uint32, BoundingBox>>& Get_DominantBoneBounds() const { return m_DominantBoneBounds; }
 
 protected:

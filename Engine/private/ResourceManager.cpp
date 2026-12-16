@@ -55,7 +55,6 @@ namespace
 
     Float Noise_Unit(uint32 v) { return static_cast<Float>(v >> 8u) * (1.f / 16777216.f); }
 
-    // Hash of a lattice cell wrapped to the period; the seed keeps channels and octaves apart.
     Float Noise_Cell(int32 x, int32 y, int32 z, int32 period, uint32 seed)
     {
         const auto wrap = [period](int32 v) { return static_cast<uint32>(((v % period) + period) % period); };
@@ -79,7 +78,6 @@ namespace
         return 0.f == tz ? plane(z) : mix(plane(z), plane(z + 1), tz);
     }
 
-    // Normalized fBm in 0..1. Octave i has period basePeriod * 2^i cells, so every octave tiles with the texture.
     Float Noise_FBM(Float u, Float v, Float w, int32 basePeriod, uint32 octaves, uint32 seed)
     {
         Float sum = 0.f, amplitude = 1.f, total = 0.f;
@@ -93,7 +91,6 @@ namespace
         return sum / total;
     }
 
-    // Worley F1: distance in cells to the nearest of one jittered point per cell, tiling every period cells.
     Float Noise_Worley(Float u, Float v, int32 period, uint32 seed)
     {
         const Float px = u * period, py = v * period;
@@ -114,7 +111,6 @@ namespace
 
 HRESULT ResourceManager::Create_NoiseTextures()
 {
-    // Texel centres sit at (i + 0.5) / size, so with wrap sampling the last texel blends into the first.
     constexpr uint32 Size2D = 256;
     vector<uint8> texels(Size2D * Size2D * 4);
     for (uint32 y = 0; y < Size2D; ++y)
@@ -197,7 +193,6 @@ void ResourceManager::On_Destroy()
 
 HRESULT ResourceManager::Load_Texture(uint32 levIndex, const tChar* texturePath, uint32 numSRVs, const wstring& descriptionTag, Bool allowMissing)
 {
-    // Textures load on JobManager workers in parallel: files are read outside m_ResourceMutex, only the maps are locked.
     if (levIndex >= m_LevelCount || !texturePath || !*texturePath || !numSRVs)
         return E_INVALIDARG;
 
@@ -367,9 +362,6 @@ HRESULT ResourceManager::Load_Shader(uint32 levIndex, const tChar* shaderPath, c
 
 HRESULT ResourceManager::Load_Shader(uint32 levIndex, const tChar* shaderPath)
 {
-    // "Shader_<VtxLayout>[_<Variant>].hlsl": the layout token picks the input layout, and a suffix after
-    // it registers another shader of that layout as "<layout tag><suffix>"
-    // (Shader_VtxAnimMesh_Weapon.hlsl -> VTX_Animation_Mesh_Weapon). Longer tokens come first.
     struct SHADER_LAYOUT
     {
         const tChar* token;
@@ -443,18 +435,14 @@ HRESULT ResourceManager::Load_Model(uint32 levIndex, const tChar* modelPath, con
 
     // Models load on JobManager workers in parallel; only registration takes the lock.
     std::lock_guard<std::recursive_mutex> lock(m_ResourceMutex);
-    // A tag shared by two stages (wp0070, CityOfRuinManHole) belongs to the level loaded last: the next level
-    // loads before the previous one is cleared, and that clear must not drop the new level's entry.
     if (levIndex == 0)
         m_StaticModelContainLev.emplace(descriptionTag, levIndex);
     else
         m_ModelContainLev.insert_or_assign(descriptionTag, levIndex);
 
     m_Models[levIndex].emplace(descriptionTag, model);
-    // Looks the tag up in the maps above, so it runs after registration and under the same lock.
     model->Set_ModelTag(descriptionTag);
 
-    // The replaced tag is only another key for the same prototype; it follows the shared-tag rule above.
     if (!replacedTag.empty())
     {
         if (levIndex == 0)
@@ -505,10 +493,6 @@ int32 ResourceManager::Get_ContainLevelByModelTag(const wstring& tag)
         {
             return m_StaticModelContainLev[tag];
         }
-        /* -1은 이 질의의 정상적인 반환값이다. WorldCollider와 WorldMap은 <태그>_COL / <태그>_LOD가
-           있는지 알아보려고 여기를 부르고, 없는 것이 정상인 자산도 있다. 실패로 취급하는 호출자는
-           (Model.cpp:351, :1395, PhysicsManager.cpp:123) 각자 LOG_ERROR를 남기므로 심각도는
-           호출자가 정한다. 여기서는 사실만 적는다. */
         LOG_INFO(L"Model {} is not in such level", tag);
         return -1;
     }
@@ -534,8 +518,6 @@ vector<Shared<Model>> ResourceManager::Get_Models(uint32 levIndex)
 }
 
 HRESULT ResourceManager::Clear_AllResources() {
-    // 레벨 0 (Static)에 로드된 엔진 기본 리소스 및 모델들은 보존합니다.
-    // 레벨 1 이상의 게임 레벨 리소스들만 삭제하여 메모리 효율과 안정성을 확보합니다.
     for (uint32 i = 1; i < m_LevelCount; ++i) {
         m_Shaders[i].clear();
         m_TextureDescTags[i].clear();
@@ -555,7 +537,6 @@ HRESULT ResourceManager::Clear_Resource(uint32 levIndex)
         return E_FAIL;
 
     {
-        // The next level's Loader is already registering models on JobManager workers while this runs.
         std::lock_guard<std::recursive_mutex> lock(m_ResourceMutex);
         m_Shaders[levIndex].clear();
         m_TextureDescTags[levIndex].clear();

@@ -199,7 +199,6 @@ void CameraEventSystem::Apply(Float blend)
     const Float shotFov = m_EventFovDegrees == 0.f ? m_FovY : XMConvertToRadians(m_EventFovDegrees);
     camera->Set_FovY(m_FovY + (shotFov - m_FovY) * blend);
     transform->Update_WorldMatrix();
-    // Level updates run after the normal camera bind; refresh view, inverse view and frustum together.
     GAME_INSTANCE->Update_CameraPipeline();
 }
 
@@ -313,11 +312,9 @@ void CameraEventSystem::Update(LEVEL level, Float timeDelta, Bool entryReady)
     }
     m_Elapsed += delta;
     const Float returnStart = m_BlendIn + m_Hold;
-    // Skip keeps the same smooth return instead of cutting back or consuming a held entry key.
     if (escape && !m_EscapeWasDown && m_Elapsed < returnStart)
     {
         if (m_BlendOut == 0.f) { Cancel(); return; }
-        // Finish entering before returning, so the skip's first frame cannot jump to the full gaze.
         m_Hold = 0.f;
         m_Elapsed = (std::min)(m_Elapsed, m_BlendIn);
     }

@@ -1,11 +1,6 @@
 #ifndef ENGINE_SHADER_COMMON_HLSLI
 #define ENGINE_SHADER_COMMON_HLSLI
 
-// Engine-wide math, colour and space helpers (the role of Unreal Common.ush, Unity Common/Color/SpaceTransforms), and
-// the microfacet visibility the light pass and the BRDF LUT share.
-// Pure functions: nothing here declares a constant buffer, texture or sampler, so shaders that declare their own
-// g_WorldMatrix/g_ProjMatrix (VtxTex, particles) can include it too. Camera values come in as arguments.
-
 // ---- Math ----
 
 static const float PI = 3.14159265f;
@@ -27,8 +22,6 @@ float Node_Luminance(float3 color)
     return dot(color, float3(0.2126f, 0.7152f, 0.0722f));
 }
 
-// sRGB-encoded colour -> linear. Blender Image Texture with color space "sRGB" decodes a texel this way before any
-// node uses it.
 float3 Node_SrgbToLinear(float3 color)
 {
     color = max(color, 0.f);
@@ -37,9 +30,6 @@ float3 Node_SrgbToLinear(float3 color)
     return lerp(high, low, step(color, 0.04045f));
 }
 
-// An authored effect colour (tuned on screen before the pipeline was linear) -> linear. Up to 1 it is an sRGB colour;
-// past 1 the largest channel is a linear strength on that colour, so an HDR constant such as (3.2, 1.1, 0.25) keeps its
-// brightness through the tone map and the bloom. Applied once to what an effect emits, never to a scene sample.
 float3 Node_SrgbToLinearHdr(float3 color)
 {
     color = max(color, 0.f);
@@ -52,8 +42,6 @@ float4 Node_EffectToLinear(float4 color)
     return float4(Node_SrgbToLinearHdr(color.rgb), color.a);
 }
 
-// Linear -> sRGB-encoded colour, the inverse of Node_SrgbToLinear. PostProcessShader PS_Grade encodes the tone-mapped
-// scene once for the UNORM view target (the UI drawn after it is already display colour).
 float3 Node_LinearToSrgb(float3 color)
 {
     color = max(color, 0.f);
@@ -64,19 +52,16 @@ float3 Node_LinearToSrgb(float3 color)
 
 // ---- Space ----
 
-// Depth buffer value (clip z/w) -> view-space depth. Perspective projection: depth = _33 + _43 / z.
 float Node_ViewDepth(float depth, float4x4 proj)
 {
     return proj._43 / (depth - proj._33);
 }
 
-// Clip position (the vertex shader's SV_POSITION passed on unchanged) -> screen uv, with no texture bound.
 float2 Node_ClipToScreenUV(float4 clipPosition)
 {
     return clipPosition.xy / clipPosition.w * float2(0.5f, -0.5f) + 0.5f;
 }
 
-// Screen uv + depth buffer value -> world position, through the camera's inverse matrices.
 float3 Node_ReconstructWorldPosition(float2 texcoord, float depth,
     float4x4 projInverse, float4x4 viewInverse)
 {
@@ -88,10 +73,6 @@ float3 Node_ReconstructWorldPosition(float2 texcoord, float depth,
 
 // ---- Microfacet ----
 
-// Height-correlated Smith visibility for GGX, V = G2 / (4 n.l n.v) with G2 = 1 / (1 + Lambda(v) + Lambda(l))
-// (Heitz 2014), in the exact form (Filament V_SmithGGXCorrelated). alpha = roughness^2, no remap. The light pass
-// (EngineShaderMaterial Node_SpecularBRDF) and the split-sum LUT (EnvironmentShader CS_BrdfLut) both use it. The
-// denominator reaches 0 only at n.l = n.v = 0; the clamp guards that point (callers multiply by n.l).
 float Node_VisibilitySmithGGXCorrelated(float NdotL, float NdotV, float alpha)
 {
     const float alpha2 = alpha * alpha;

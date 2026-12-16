@@ -10,9 +10,6 @@ NS_END
 
 NS_BEGIN(Client)
 
-// Impact of the pod laser (core.eff 229 family): white smoke burst and star flash, dark debris, gold glyphs and
-// needles, swirling gold glitter, a rising glitter column and an ember fountain. Everything but the burst sways
-// in the wind while it fades. One object plays every impact of the shot (world hit and each pierced monster).
 class CLIENT_DLL LaserEffect final : public GameObject
 {
 public:
@@ -38,7 +35,7 @@ private:
 	{
 		KIND kind{};
 		uint32 image{};
-		uint32 variant{};		// NEEDLE: glyph image on its tip (0 = none); DEBRIS: piece in debris.dds
+		uint32 variant{};
 		Vector3 position{};		// RIBBON: fixed offset from its point on the ribbon
 		Vector3 velocity{};		// NEEDLE: also the direction it points along
 		Float delay{};

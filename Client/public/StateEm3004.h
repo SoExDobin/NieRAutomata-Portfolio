@@ -24,8 +24,6 @@ protected:
 	void Change_State(STATE state) const;
 	void Play(ANIM anim, Bool loop, Float blend = 0.1f) const;
 	Bool Is_Finished(ANIM anim) const;
-	// The puppet never walks or turns: it keeps the facing it was dropped with. Flying, the movement leaves its height to
-	// the state (the drop from the ceiling) and does not collide.
 	void Hold_Still(Bool flying = false) const;
 
 protected:

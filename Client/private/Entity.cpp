@@ -29,7 +29,6 @@ void Entity::TakeDamage(const DAMAGE_INFO& dmgInfo)
 	if (m_IsInvincible) return;
 	if (Is_Dead()) return;
 	m_Hp -= dmgInfo.damage;
-	// The number shows where the hit landed (a hit without a point, over the middle of the body).
 	if (dmgInfo.damage > 0.f)
 		DamageText::Show(dmgInfo.hitPosition != Vector3::Zero ? dmgInfo.hitPosition :
 			m_Transform->Get_Position() + Vector3{ 0.f, 1.f, 0.f }, dmgInfo.damage);
@@ -105,7 +104,6 @@ Float Entity::Get_RadiusByColliderType(const Shared<Collider>& collider, const V
 	auto colType = collider->Get_ColliderType();
 	if (colType == COLLIDER_TYPE::SPHERE)
 	{
-		// The world radius, as the overlap test uses: a scaled body (Emb001 ×3) pushes out at its own size.
 		return static_pointer_cast<SphereCollider>(collider)->Get_CurrentRadius();
 	}
 	if (colType == COLLIDER_TYPE::AABB)

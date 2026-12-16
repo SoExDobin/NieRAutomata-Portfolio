@@ -13,8 +13,6 @@ NS_BEGIN(Client)
 
 class MonsterAOE;
 
-// Em0000's skinned body: the model, the hit box, the attack volumes the clips switch on, and the crack-and-shatter death.
-// A variant body (Emb001Body) wears another mesh of the family and notifies its own attack clips.
 class CLIENT_DLL Em0000Body : public PartObject
 {
 public:
@@ -51,23 +49,18 @@ public:
 	void Submit_RenderGroup() override;
 
 public:
-	// Death: the hit box and every attack volume stop colliding (an attack cut short never reaches its off notify).
 	void Off_Colliders() const;
-	// Death: glowing fissures spread over the body until it bursts (Shader_VtxAnimMesh pass Crack, WORLDUI).
 	void Begin_Crack() { if (m_CrackTime < 0.f) m_CrackTime = 0.f; }
-	// Death burst: the pose freezes and the bone-driven parts scatter (pass Shatter). Returns where they fly out from.
 	Vector3 Begin_Shatter();
 	Float Get_ShatterTime() const { return m_ShatterTime; }
-	static constexpr Float ShatterDuration = 1.5f;	// fly, land and dissolve (Shader_VtxAnimMesh g_ShatterDuration)
+	static constexpr Float ShatterDuration = 1.5f;
 
 protected:
-	// em0000; Level 4 registers the amusement-park em0003 as its replacement (ModelSettings "replaces").
 	virtual const tChar* Get_ModelTag() const { return L"em0000"; }
 	// The walk, dash and step-back clips' sounds (Em0000: em0000.bnk steps).
 	virtual void Ready_MoveNotify();
 	// The attack clips' sounds, telegraph and strike windows (Em0000: punch, swing, tackle).
 	virtual void Ready_AttackNotify();
-	// An attack clip's first frame: the warning sounds, the eyes flare and the streak crosses them (EmTelegraph).
 	void Telegraph();
 	// PAPER_THROW's two handfuls: a ConfettiEffect out of the raised hands.
 	void Throw_Confetti();
@@ -91,11 +84,10 @@ private:
 	int32 m_RootBoneIndex{};
 	Float m_ShatterTime{ -1.f };	// < 0 while intact
 	Float m_CrackTime{ -1.f };		// < 0 while unharmed
-	Float m_TellAge{ -1.f };		// since the last Telegraph, < 0 when none is running (EmTelegraph::Eye_Color)
+	Float m_TellAge{ -1.f };
 	const Float n_CrackSpreadTime{ 1.f };
-	// bone16 sits 0.216 m in front of the head's centre (bone3), the eyes' surface 0.47 m (em0000.blend bind pose).
 	static constexpr Float EyeReach = 0.254f;
-	vector<vector<Vector4>> m_PartCenters;	// per mesh, Model::Get_MeshPartCenters (Shader g_PartCenters[256])
+	vector<vector<Vector4>> m_PartCenters;
 	Vector3 m_ShatterCenter{};
 	Shared<Shader>			m_Shader{ nullptr };
 	Shared<AABBCollider>	m_HitBox{ nullptr };

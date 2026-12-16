@@ -18,7 +18,6 @@ Bool StateEm8000_Laser::StateEnterInvoke()
 
 void StateEm8000_Laser::Update(Float timeDelta)
 {
-	// The spin is in the clip's root rotation, which stays in the pose; the transform stays put under it.
 	m_Elapsed += timeDelta;
 	if (m_Elapsed < AimTime)
 	{

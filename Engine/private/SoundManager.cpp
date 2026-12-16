@@ -136,8 +136,6 @@ Float SoundManager::Get_ChannelLevel(SOUNDCHANNEL id) const
     if (FMOD_Channel_GetPaused(channel, &paused) != FMOD_OK || paused ||
         FMOD_Channel_GetMute(channel, &muted) != FMOD_OK || muted) return 0.f;
 
-    // Query this channel's output, rather than the master mix (BGM, combat and call tones).
-    // Resolve the DSP each time so a stopped/reused channel cannot leave a cached handle.
     FMOD_DSP* dsp = nullptr;
     if (FMOD_Channel_GetDSP(channel, FMOD_CHANNELCONTROL_DSP_TAIL, &dsp) != FMOD_OK) return 0.f;
     FMOD_BOOL enabled = FALSE;
@@ -436,8 +434,6 @@ void SoundManager::PlaySoundLoopSection(
 	int iID = ETOI(id);
 	FMOD_SOUND *pSound = Next_Sound(iter->second);
 
-	// FMOD의 루프 끝은 그 샘플까지 포함한다. 길이와 같은 ms를 넘기면 INVALID_PARAM으로 거절되고 루프 지점 없이
-	// 파일 처음부터 반복하므로, 샘플 단위로 바꿔 끝을 마지막 샘플로 자른다.
 	unsigned int lenPcm = 0;
 	FMOD_Sound_GetLength(pSound, &lenPcm, FMOD_TIMEUNIT_PCM);
 	Float frequency = 0.f;

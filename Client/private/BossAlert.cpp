@@ -11,8 +11,6 @@
 
 namespace
 {
-	// The reference (1080p capture) in seconds from the band's
-	// first frame and pixels on the 1920x1080 canvas.
 	constexpr Float AlertOpenTime = 0.12f;		// the heading spreads out from tight, flickering
 	constexpr Float AlertFoldStart = 1.05f;		// the band folds into a bright streak
 	constexpr Float AlertFoldTime = 0.13f;
@@ -20,8 +18,6 @@ namespace
 	constexpr Float AlertNarrowTime = 0.2f;		// and narrow into it
 	constexpr Float AlertBandY = 539.5f;
 	constexpr Float AlertBandHeight = 180.f;
-	// Alert_Block_Small (128x1024) has its band at y 432~592 and its framing lines 16 px off it, so at 9/8 its band is
-	// the reference's 180 px and the lines land 18 px off as there.
 	constexpr Float AlertTileWidth = 144.f;
 	constexpr Float AlertTileHeight = 1152.f;
 	constexpr uint32 AlertTileCount = 14;		// 2016 px, a little past both edges
@@ -37,8 +33,6 @@ namespace
 	constexpr Float AlertNameSpacing = 4.f;
 	constexpr Float AlertStreakHeight = 3.f;
 	constexpr Float AlertBarWidth = 236.f;		// a bar off screen at landing
-	// On the orange band the writing takes Alien_Alert's dark grey; once folded it is the bar's ivory. The line and dots
-	// are ivory textures, so they are tinted down to that grey.
 	const Color AlertDarkText{ 0.31f, 0.294f, 0.259f, 1.f };
 	const Color AlertIvoryText{ 0.92f, 0.90f, 0.86f, 1.f };
 	const Color AlertDarkTint{ 0.337f, 0.327f, 0.301f, 1.f };
@@ -173,8 +167,6 @@ void BossAlert::Late_Update(Float timeDelta)
 	heading->Set_Spacing(AlertHeadingSpacing * Alert_Ease(t / AlertOpenTime));
 	Float headingAlpha = t < AlertOpenTime && fmodf(t, 0.04f) >= 0.02f ? 0.3f : 1.f;
 
-	// Fold: the band thins away into a bright streak 16 px under the line (the bar's fill under its line), the name
-	// moves up over the line, where the bar has it, and the writing turns the bar's ivory.
 	const Float fold = Alert_Ease((t - AlertFoldStart) / AlertFoldTime);
 	const Float streakY = AlertLineY - HpBarWorldUI::LineY;
 	headingAlpha *= 1.f - fold;

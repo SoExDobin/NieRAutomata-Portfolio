@@ -259,8 +259,6 @@ Float Navigation::Get_HeightAtPoint(const Vector3& position) const
 
 	const Vector3 local = To_Local(position);
 
-	// 셀 평면은 삼각형 밖에서도 값을 내므로, 덮지 않는 지점까지 답하면
-	// 멀리 있는 셀의 외삽값이 지면으로 쓰인다. 덮을 때만 답한다.
 	int32 neighborIndex{ -1 };
 	if (!m_Cells[m_CurrentCellIndex].IsIn(local, &neighborIndex))
 		return -FLT_MAX;

@@ -41,18 +41,14 @@ private:
 	void ReadBoneData(aiNode* node, int32_t parentIndex);
 	void ReadMeshData();
 	void ReadMaterialData();
-	/* Fills texture types the FBX lost from the `materials.json` beside the asset (see Nier_Fbx_Rule). */
 	void ApplySourceMaterialTextures(const wstring& assetPath);
 	void ReadAnimation();
 
 private:
-	/* Groups m_Meshes into m_RoleBuckets using Nier_Fbx_Rule. Every mesh lands in exactly one bucket. */
 	void ClassifyMeshRoles();
 	static wstring Build_RolePath(const wstring& basePath, NIER_FBX_ROLE role);
 
 private:
-	/* Writes only the meshes of `role`. The full material table is written into every role file so
-	   mesh material indices stay valid without remapping. */
 	Bool WriteModelFile(const wstring& path, NIER_FBX_ROLE role);
 	Bool WriteAnimationFiles(const wstring& modelPath);
 	Bool WriteAnimationFile(const std::filesystem::path& path, uint32 animationIndex);
@@ -83,22 +79,4 @@ public: /* static */
 };
 
 NS_END
-
-/*
-	typedef struct ChannelData
-	{
-		std::string name;
-		uint32 numKeyFrames;
-		std::vector<KEYFRAME> keyFrames;
-	} MODEL_CHANNEL;
-
-	typedef struct AnimationData
-	{
-		std::string name;
-		Float duration;
-		Float tickPerSecond;
-		uint32 numChannel;
-		std::vector<MODEL_CHANNEL> channels;
-	} MODEL_ANIMATION;
-
- */
+

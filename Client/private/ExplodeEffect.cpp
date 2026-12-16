@@ -76,7 +76,6 @@ HRESULT ExplodeEffect::Ready_Components(const EXPLODE_EFFECT_DESC& desc)
 	if (nullptr == m_Shader)
 		return E_FAIL;
 
-	// A single still billboard; its life never advances, so the shader's lifetime fade stays at 1.
 	VIBuffer_Particle_Point::VIBUFFER_INSTANCE_POINT_DESC instanceDesc{};
 	instanceDesc.numInstances = 1;
 	instanceDesc.isLoop = false;
@@ -90,7 +89,6 @@ HRESULT ExplodeEffect::Ready_Components(const EXPLODE_EFFECT_DESC& desc)
 	if (nullptr == m_Buffer)
 		return E_FAIL;
 
-	// Texture/Effect/Explode: Explode_1 (fire only), Explode_2/3 (fire into smoke). Amusment and Land sets are not used.
 	const wstring textureTag = desc.textureTag.empty() ? L"Effect_Explode_" + to_wstring(Helper::Random_Int(1, 3)) : desc.textureTag;
 	auto textureDesc = Texture::TEXTURE_DESC{ Get_LevelIndex(), textureTag };
 	m_Texture = Add_Component<Texture>(ETOI(LEVEL::GAMEPLAY), &textureDesc);

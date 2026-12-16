@@ -3,9 +3,6 @@
 
 NS_BEGIN(Client)
 
-/* A hit's damage as a small spaced number where it landed (the reference's "6", "44" over the boss), for the player's
-   hits on monsters and the monsters' on the player alike. It pops in, drifts up following that world point and fades;
-   made at runtime by Entity::TakeDamage for each hit that takes HP, gone when it fades. */
 class CLIENT_DLL DamageText final : public TextUI
 {
 public:

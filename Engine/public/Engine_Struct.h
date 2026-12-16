@@ -22,7 +22,7 @@ namespace Engine
 		uint32_t		levelCount = {};
 		bool            useOffscreenRendering {};
 		uint32_t         renderTargetCount = {};
-		bool			useLog {};	/* Release only: the host keeps the engine log (Editor). Debug always logs. */
+		bool			useLog {};
 	} ENGINE_DESC;
 
 	typedef struct tagLightDesc
@@ -36,8 +36,6 @@ namespace Engine
 		Vector4 ambient = {};
 		Vector4 specular = {};
 
-		/* SPOT: half angles (radians) of the cone around direction; full light inside innerCone, none past outerCone.
-		   beam: the cone's air scattering (1/m, 0 = no visible beam), drawn in the froxel volume while volumetric is on. */
 		float innerCone = {};
 		float outerCone = {};
 		float beam = {};
@@ -104,7 +102,7 @@ namespace Engine
 		Vector3			tangent;
 		Vector2			texcoord;
 		Vector2			texcoord1;  // second UV set (FBX UVMap2), MODEL_VERSION 3
-		uint32_t		color;      // vertex color RGBA8 (byte order R, G, B, A), sRGB-encoded, MODEL_VERSION 3
+		uint32_t		color;
 
 		inline static const std::wstring Tag = {L"VTX_Mesh"};
 		static const uint32_t numElements = { 6 };
@@ -118,8 +116,6 @@ namespace Engine
 		};
 	} VTXMESH;
 
-	/* 인스턴스 하나의 입력(80바이트). world는 그리는 오브젝트의 로컬 공간 행렬이고, 셰이더가 g_WorldMatrix를 곱한다.
-	   params는 엔진이 뜻을 붙이지 않는 값 네 개로, 쓰는 셰이더가 해석한다. */
 	typedef struct tagInstanceData
 	{
 		Matrix			world;

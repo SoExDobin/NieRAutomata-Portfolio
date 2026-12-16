@@ -24,17 +24,6 @@ Bool State2B_Walk::StateEnterInvoke()
 	if (m_Owner.expired())
 		return false;
 
-	//Shared<Model> model = m_Owner.lock()->Get_Model();
-	//if (model)
-	//{
-	//	int32 animIndex = model->Get_AnimationIndexByName(L"pl0000|pl0000_0001"); // Assuming 0001 is walk/run
-	//	if (animIndex != -1)
-	//	{
-	//		model->Set_AnimationIndex(animIndex);
-	//		model->Set_AnimLoop(true);
-	//	}
-	//}
-
 	return true;
 }
 
@@ -66,8 +55,6 @@ void State2B_Walk::Update(Float timeDelta)
 	{
 		vDir.Normalize();
 		Float speed = 0.f; // Default speed
-		//transform->Set_Position(transform->Get_Position() + vDir * speed * timeDelta);
-		//transform->LookAt(transform->Get_Position() + vDir);
 	}
 	else
 	{

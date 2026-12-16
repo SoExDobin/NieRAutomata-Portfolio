@@ -9,9 +9,6 @@ NS_END
 
 NS_BEGIN(Client)
 
-// One explosion billboard that plays a whole Texture/Effect/Explode sequence (Explode_1~3, picked at random)
-// once and fades over its smoke tail. Spawned by a dying machine (StateEm0010_Dead) and outlives it.
-// A desc texture tag plays that sequence instead: 2B's shockwaves raise the coreeff 017 ground dust (Pl0000Shockwave).
 class CLIENT_DLL ExplodeEffect final : public ParticleEffect
 {
 public:

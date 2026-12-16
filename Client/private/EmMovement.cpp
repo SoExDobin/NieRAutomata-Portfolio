@@ -74,8 +74,6 @@ void EmMovement::Update_Movement(Float timeDelta)
 
 	Vector3 physicalDelta = m_Velocity * timeDelta; // y이동
 
-	/* 루트 모션은 이번 프레임에 모델이 움직인 거리(모델 공간)라 timeDelta를 다시 곱하지 않는다.
-	   수평만 쓰고 수직은 중력이 맡는다(나는 클립은 루트 높이까지). */
 	const auto owner = static_pointer_cast<Monster>(m_Owner.lock());
 	Vector3 rootDelta = owner->Get_BodyModelTransform().position;
 	if (flying)

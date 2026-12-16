@@ -3,8 +3,6 @@
 
 NS_BEGIN(Client)
 
-// The golden rabbit statue's body (emb001: em0000's skeleton plus a trumpet bone). Its attacks are the variant clips of
-// emb001.dat (em0000_<mot>_1_seq): a headbutt, a straight punch and the windmill of spinning arms.
 class CLIENT_DLL Emb001Body final : public Em0000Body
 {
 public:

@@ -56,7 +56,6 @@ void StateA2_AttackAir::StateExitInvoke()
 	State2B_AttackAir::StateExitInvoke();
 	m_IsRising = false;
 
-	// The next state has already set its movement; only the clip's rise is taken back if it kept it.
 	const Shared<Pl0000Movement> movement = m_Movement.lock();
 	Pl0000Movement::PL0000_MOVEMENT_DATA moveData = movement->Get_MovementData();
 	if (moveData.rootMotionRise > 0.f)
@@ -94,7 +93,6 @@ void StateA2_AttackAir::Begin_HeavyDown()
 
 void StateA2_AttackAir::Begin_RiseCombo()
 {
-	// Hovers in 2B's air combo from where the spin left her; the light weapon takes over from the great sword.
 	m_IsRising = false;
 	m_RiseCombo = false;
 	m_RiseComboQueued = false;
@@ -103,7 +101,6 @@ void StateA2_AttackAir::Begin_RiseCombo()
 
 void StateA2_AttackAir::End_Rise()
 {
-	// Falls until landing as after the air combo; the rise does not come back in this jump, its combo still can.
 	m_IsRising = false;
 	m_Mode = AIR_MODE::FALL;
 	m_Movement.lock()->Set_Gravity(30.f);

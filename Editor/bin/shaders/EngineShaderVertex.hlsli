@@ -1,16 +1,6 @@
 #ifndef ENGINE_SHADER_VERTEX_HLSLI
 #define ENGINE_SHADER_VERTEX_HLSLI
 
-// Vertex layouts that mirror Engine_Struct.h. Member order and types must match the C++ struct and
-// its Elements[] byte offsets, or the input layout and any compute read of the same buffer break.
-// One definition serves both uses:
-//   - VS input: the semantics bind to Elements[] (typedef it as VS_IN in the shader).
-//   - Compute: StructuredBuffer<VTXANIMMESH> packs tightly, so the stride equals sizeof(C++ struct).
-//     Semantics are ignored there.
-
-// VTXMESH: 56 bytes (offsets 0, 12, 24, 36, 44, 52). MODEL_VERSION 3 added texcoord1 (FBX UVMap2) and
-// color (FBX vertex color, RGBA8 UNORM, sRGB-encoded as Blender exports it; decode with Node_VertexColor).
-// Version 2 models load with texcoord1 = texcoord and color = white.
 struct VTXMESH
 {
     float3 position : POSITION;
@@ -32,7 +22,7 @@ struct VTXANIMMESH
     float4 blendWeight : BLENDWEIGHT;
 };
 
-#include "EngineShaderConstantBuffer.hlsli"   // g_BoneMatrices (SkeletalBuffer), g_WorldMatrix, g_ViewMatrix, g_ProjMatrix
+#include "EngineShaderConstantBuffer.hlsli"
 
 // Object space -> clip space with the bound world, view and projection matrices.
 float4 Node_ObjectToClip(float4 position)
@@ -51,8 +41,6 @@ float3 Node_ObjectToWorldDirection(float3 direction)
     return normalize(mul(float4(direction, 0.f), g_WorldMatrix).xyz);
 }
 
-// Linear blend skinning matrix for a VTXANIMMESH vertex. The converter stores three weights;
-// the fourth is 1 - (x + y + z).
 float4x4 Node_SkinMatrix(VTXANIMMESH input)
 {
     float4 weights = input.blendWeight;

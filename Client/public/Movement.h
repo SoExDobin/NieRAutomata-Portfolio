@@ -48,7 +48,6 @@ public:
 	HRESULT Initialize(void* arg = nullptr) override;
 	HRESULT Begin() override;
 	void On_Destroy() override;
-	// A disabled movement leaves no capsule behind to block others; the next move makes a new one on the floor below.
 	void On_Disable() override;
 
 public:

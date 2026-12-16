@@ -9,10 +9,6 @@ NS_END
 
 NS_BEGIN(Client)
 
-// A fistful of paper confetti a park machine throws (em0000 e060: em000f.eff 200 scatters data010 texture 125 from its
-// hands). One draw places every piece from its instance index (Shader_VtxParticlePoint Confetti pass): thrown out round
-// the throw, the air takes their speed and they flutter down swaying, settle on the floor and fade; each piece shows one
-// of Effect_Confetti's four papers (columns) tumbling through its 30 frames (rows).
 class CLIENT_DLL ConfettiEffect final : public ParticleEffect
 {
 public:

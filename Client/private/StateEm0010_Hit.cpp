@@ -102,8 +102,6 @@ void StateEm0010_Hit::Update(Float timeDelta)
 		}
 		else if (const auto plunger = m_SlamBy.lock())
 		{
-			// Hit higher than the plunger, it would land after it with the same gravity: it hurries under the sword, its
-			// head below the plunger's feet.
 			const auto transform = m_Owner.lock()->Get_Transform();
 			const Float headAbove = transform->Get_Position().y + SlamBodyHeight * transform->Get_Scale().y
 				- plunger->Get_Transform()->Get_Position().y;
@@ -157,7 +155,6 @@ void StateEm0010_Hit::Start_SlamDown(const Shared<GameObject>& plunger)
 
 void StateEm0010_Hit::Start_AirRehit()
 {
-	// A blow on the way down, the plunge's landing shockwave among them, does not stop the slam to hang it again.
 	if (m_Phase == HIT_PHASE::FALL && !m_SlamBy.expired())
 	{
 		Play_AirAnimation(ETOI(Em0010::EM0010_STATE::AIR_REHIT), false);

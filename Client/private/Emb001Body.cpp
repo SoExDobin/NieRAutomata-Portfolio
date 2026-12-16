@@ -19,8 +19,6 @@ void Emb001Body::Ready_MoveNotify()
 	using em0000State = Em0000::EM0000_STATE;
 	using notify = AnimationTracker::ANIMATION_NOTIFY;
 
-	// The shared clips' seqs (em0000_<mot>_0_seq) name em0000.bnk's light steps; the rabbit takes the heavy ones of its
-	// own bank (emb001.bnk, as in its wake clip) on the same frames.
 	auto playSound = [this](const tChar* tag) { m_SoundEmitter->Play(tag); };
 	m_Model->Add_AnimNotify(ETOI(em0000State::WALK_F), {
 		notify{ L"emb001_step_R", 14.f, [playSound]() { playSound(L"emb001_step_R"); } },
@@ -58,7 +56,6 @@ void Emb001Body::Ready_AttackNotify()
 		notify{ L"emb001_step_L", 106.f, [playSound]() { playSound(L"emb001_step_L"); } },
 	});
 
-	// Strike windows are the original AttackTrack frames of the variant clips (headbutt 63-70, punch 72-76).
 	m_Model->Add_AnimNotify(ETOI(em0000State::PUNCH), {
 		notify{ L"emb001_body_move", 0.f, [playSound]() { playSound(L"emb001_body_move"); } },
 		notify{ L"emb001_headbutt_wsh", 47.f, [playSound]() { playSound(L"emb001_headbutt_wsh"); } },
@@ -75,7 +72,6 @@ void Emb001Body::Ready_AttackNotify()
 		notify{ L"Punch", 72.f, 76.f, armsOn, armsOff },
 	});
 
-	// The trumpet: raised with the attack's telegraph and lowered after the blow (Emb001 fires the orbs while it plays 05b1).
 	m_Model->Add_AnimNotify(ETOI(em0000State::TRUMPET_START), {
 		notify{ L"emb001_arm_move_02", 0.f, [playSound]() { playSound(L"emb001_arm_move_02"); } },
 		notify{ L"Telegraph", 0.f, telegraph },

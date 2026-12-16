@@ -17,9 +17,6 @@
 
 namespace
 {
-	/* Toggles in key order: F1 frame stats (FrameStatsKey, below), F2~F3 debug views (Debug builds only), F4~F7
-	   optimization switches, then Ctrl+F1~F8 render target and shading switches (Ctrl+F1 Debug only). Update_HotKey,
-	   the Debug menu and the (?) hotkey help all read this table, so a key is changed in one place. */
 	struct DEBUG_TOGGLE
 	{
 		uByte key;
@@ -52,7 +49,6 @@ namespace
 		{ DIK_F8, true, "Ctrl+F8", "Cascade Colors", []() -> Bool { return GAME_INSTANCE->Get_CascadeDebug(); }, [] { GAME_INSTANCE->Toggle_CascadeDebug(); } },
 		{ DIK_F9, true, "Ctrl+F9", "Image-Based Light", []() -> Bool { return GAME_INSTANCE->Get_IBL(); }, [] { GAME_INSTANCE->Toggle_IBL(); } },
 	};
-	// First optimization entry (F4); the Debug menu puts a separator before it when F2~F3 exist and before the first Ctrl entry.
 #ifdef _DEBUG
 	constexpr uint32 OptimizationToggleBegin = 2;
 #else
@@ -85,7 +81,6 @@ HRESULT MenuBar::Initialize() {
 void MenuBar::Update(Bool isResize)
 {
     Update_HotKey();
-	// The spawn queue was flushed at the start of this frame, so last frame's layout lights exist now.
 	if (m_LayoutLightsApplyPending)
 	{
 		m_LayoutLightsApplyPending = false;
@@ -205,8 +200,6 @@ void MenuBar::Render(Bool isResize) {
     }
     if (m_ShowFrameStats)
     {
-        // 에디터 전체 프레임(모든 View 렌더 + ImGui) 기준. ImGui가 최근 프레임을 평균낸다.
-        // draw·삼각형 수는 직전 프레임에 그린 모든 View(Game + Scene)의 합이다.
         const Float fps = ImGui::GetIO().Framerate;
         Char frameText[240]{};
 #ifdef _DEBUG
@@ -217,7 +210,6 @@ void MenuBar::Render(Bool isResize) {
             GAME_INSTANCE->Get_WorldLod() ? "on" : "off", GAME_INSTANCE->Get_FrameLodTileCount(),
             GAME_INSTANCE->Get_Shadow() ? "on" : "off");
 #else
-        // Draw, triangle, cull and LOD counters are Debug-only; Release shows the frame time and switches.
         snprintf(frameText, sizeof(frameText), "%.0f FPS  %.2f ms  |  cull %s  |  lod %s  |  shadow %s",
             fps, fps > 0.f ? 1000.f / fps : 0.f, GAME_INSTANCE->Get_FrustumCulling() ? "on" : "off",
             GAME_INSTANCE->Get_WorldLod() ? "on" : "off", GAME_INSTANCE->Get_Shadow() ? "on" : "off");
@@ -327,15 +319,6 @@ void MenuBar::Render(Bool isResize) {
     }
 }
 
-/* One PointLight per NieR light source on each world tile of the current level, read from
-   Models/World/<Tile>/<Tile>_Lights.json (written by the offline layout-light script): street lamp
-   heads from the tile's Layout.lay and the area's GAD room lights, with their color and range. Each light goes
-   through the Editor spawn queue as a child of its tile at the tile-local position, so it follows the tile, undoes
-   like any spawn and saves with the scene. A light that already has a PointLight child at its spot (or straight above
-   or below it) is not spawned again; that child gets the listed Position/Color/Range/Glow through the Inspector's
-   write path instead (the next frame for lights spawned now, m_LayoutLightsApplyPending), so running it again after
-   regenerating the list moves and retunes them, and extra copies at the same spot are destroyed.
-   Glow (the bulb sprite) is listed only for lamps whose head mesh is in the tile; a light without it gets 0. */
 void MenuBar::Spawn_LayoutLights(Bool spawnMissing)
 {
 	const uint32 levelIndex = GAME_INSTANCE->Get_CurrentLevelIndex();
@@ -361,9 +344,6 @@ void MenuBar::Spawn_LayoutLights(Bool spawnMissing)
 			LOG_WARN(L"[LayoutLights] Unreadable light list: {}", path.wstring());
 			continue;
 		}
-		// A listed light claims the nearest PointLight child in its column (same spot seen from above, height within
-		// LayoutLightReach), so a list that only moved a light up or down moves that child instead of adding one.
-		// Other children in a claimed column are copies left by an older run and are destroyed.
 		constexpr Float LayoutLightColumn = 0.3f;
 		constexpr Float LayoutLightReach = 1.f;
 		vector<Shared<Client::PointLight>> claimed;
@@ -561,8 +541,6 @@ void MenuBar::Update_HotKey()
 		}
 	}
 
-    // Toggle on the press edge only, so holding a key does not flip it every frame. A key counts only with Ctrl
-    // matching its entry, so Ctrl+F4 does not also flip F4.
     const Bool ctrlDown = ((GAME_INSTANCE->Get_DIKeyState(DIK_LCONTROL) | GAME_INSTANCE->Get_DIKeyState(DIK_RCONTROL)) & 0x80) != 0;
     for (uint32 i = 0; i < std::size(DebugToggles); ++i)
     {

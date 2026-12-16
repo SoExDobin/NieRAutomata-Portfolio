@@ -3,7 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Plays the 100a transformation into the spider form under crimson spots, then screams its first puppets down.
 class CLIENT_DLL StateEm3000_Transform final : public StateEm3000
 {
 public:

@@ -91,7 +91,6 @@ namespace Client
 
 	void State2B::Face_ComboDirection()
 	{
-		// Turn toward the lock-on target, otherwise toward the WASD input; with neither, keep the current facing.
 		auto pl0000 = m_Owner.lock();
 		const Vector3 pos = pl0000->Get_Transform()->Get_Position();
 		Vector3 direction = Calculate_Direction();

@@ -7,13 +7,6 @@
 #include "Engine_RTTR_Metadata.h"
 #include "Game.h"
 
-/* Engine 밖(Client)에서 RTTR 없이 타입·property·메타데이터를 Registry에 등록하는 경로.
- - 타입마다 ENGINE_REFLECTION_REGISTRATION(Name) { ... } 블록을 그 타입의 등록 파일에 둔다. 블록은 모듈이 로드될 때
-   그 모듈의 목록에 모이고, 모듈 진입점이 Collect_ModuleReflection으로 batch에 담아 Game::Register_ReflectionDescriptors로 넘긴다.
- - 메타데이터 키는 Engine_RTTR_Metadata.h의 Meta_Key_Type을 쓴다. Meta는 바로 앞 Property에 붙고,
-   Registry가 Engine RTTR 메타데이터와 같은 규칙으로 검사한다(모르는 키·잘못된 값 타입은 등록 실패).
- - ReadOnly(name, getter)는 저장하지 않는 실행 중 값이다. Inspector에 회색으로만 보인다(Engine의 RTTR property_readonly와 같음). */
-
 namespace Engine
 {
 	namespace Reflection_Detail
@@ -30,12 +23,10 @@ namespace Engine
 		}
 	}
 
-	// C++ value type -> REFLECTION_VALUE_TYPE (ReflectionValue::Storage index), NONE when unsupported.
 	template <typename T>
 	inline constexpr REFLECTION_VALUE_TYPE ReflectionValueType_v =
 		Reflection_Detail::Find_ValueType<T>(static_cast<ReflectionValue::Storage*>(nullptr));
 
-	// Runtime value backed by Owner's getter only: the Inspector shows it greyed out and nothing saves it.
 	template <typename Owner, typename Getter>
 	ReflectedPropertyDescriptor Make_ReadOnlyProperty(const Char* name, Getter getter)
 	{
@@ -59,9 +50,6 @@ namespace Engine
 		return property;
 	}
 
-	// Saved, Inspector-editable value backed by Owner's getter/setter. The value type comes from the
-	// getter; a setter returning HRESULT reports rejection, a void setter always succeeds.
-	// Client의 ReflectedTypeBuilder와 Engine의 RTTR_Property가 같은 규칙으로 만든다.
 	template <typename Owner, typename Getter, typename Setter>
 	ReflectedPropertyDescriptor Make_ReflectedProperty(const Char* name, Getter getter, Setter setter)
 	{
@@ -172,7 +160,6 @@ namespace Engine
 	private:
 		ReflectedTypeDescriptor& Descriptor() { return m_Batch.types[m_TypeIndex]; }
 
-		// Before the first Property the entry lands on the type; Registry has no type keys yet and rejects it.
 		ReflectedTypeBuilder& Add_Metadata(MetadataKeyType key, ReflectionValue value)
 		{
 			ReflectedTypeDescriptor& descriptor = Descriptor();
@@ -187,7 +174,6 @@ namespace Engine
 		size_t m_TypeIndex{};
 	};
 
-	// Enum value as Registry stores it (batch.enums), e.g. AnimationState labels for AnimationPreset.
 	template <typename Enum> requires std::is_enum_v<Enum>
 	ReflectedEnumValue Reflect_EnumValue(const Char* name, Enum value)
 	{

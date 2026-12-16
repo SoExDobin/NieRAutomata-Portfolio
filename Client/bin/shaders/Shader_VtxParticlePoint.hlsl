@@ -65,9 +65,7 @@ float4 PS_Main(GS_OUT input) : SV_TARGET0
     return color;
 }
 
-// ExplodeEffect: the current frame of an explosion sequence, faded out over its smoke tail.
 float g_FadeAlpha = 1.f;
-// rgb multiplies the frame colour (the shockwave dust is lifted to a pale grey), a scales its coverage.
 float4 g_ExplodeTint = float4(1.f, 1.f, 1.f, 1.f);
 
 float4 PS_Explode(GS_OUT input) : SV_TARGET0
@@ -78,13 +76,9 @@ float4 PS_Explode(GS_OUT input) : SV_TARGET0
     return Node_EffectToLinear(color);
 }
 
-// One quad spanned by the world matrix's right/up rows, so the caller picks its facing: the Pod's muzzle sigil faces the
-// shot, its flash has a random roll, a hit spark stands along the way it flies. rgb tints, a scales coverage (.est MOVE rgba).
 float4 g_QuadTint = float4(1.f, 1.f, 1.f, 1.f);
 // 1 draws a soft round glow instead of the texture (the hot core of a hit spark).
 uint g_QuadGlow = 0;
-// A spark burning out: x 0~1 how far it has broken up, y its seed (0 0: whole). Noise cells eat it from the tail
-// (texcoord y 1) toward the head, each fresh edge flaring white-hot before it goes.
 float2 g_QuadDissolve = float2(0.f, 0.f);
 
 [maxvertexcount(4)]
@@ -117,7 +111,6 @@ float4 PS_Quad(GS_OUT input) : SV_TARGET0
     float flare = 1.f;
     if (g_QuadDissolve.x > 0.f)
     {
-        // Cells are finer along the streak than across it, so it breaks into short bits rather than strips.
         const float noise = Node_ValueNoise(input.texcoord * float2(3.f, 14.f) + g_QuadDissolve.y * 7.31f);
         const float remain = noise * 0.75f + (1.f - input.texcoord.y) * 0.25f - g_QuadDissolve.x;
         clip(remain);
@@ -129,8 +122,6 @@ float4 PS_Quad(GS_OUT input) : SV_TARGET0
     return Node_EffectToLinear(float4(texel.rgb * g_QuadTint.rgb * coverage * flare, coverage));
 }
 
-// Pl0000Shockwave: a flat ring on the floor (a GS_Quad laid down) that runs out to the blast's reach and dies, bending
-// the lit screen across its crest like a lens and glowing pale on it. x progress 0~1, y refraction, z emissive.
 float4 g_ShockRing = float4(0.f, 1.f, 1.f, 0.f);
 
 float4 PS_ShockRing(GS_OUT input) : SV_TARGET0
@@ -146,7 +137,6 @@ float4 PS_ShockRing(GS_OUT input) : SV_TARGET0
     const float strength = band * fade;
     clip(strength - 0.01f);
 
-    // The quad's outward direction carried to the screen through the texcoord derivatives (pixels per texcoord).
     const float2 du = ddx(input.texcoord);
     const float2 dv = ddy(input.texcoord);
     const float2 outward = fromCenter / max(d, 0.0001f);
@@ -154,15 +144,12 @@ float4 PS_ShockRing(GS_OUT input) : SV_TARGET0
     float2 screenOut = float2(dv.y * outward.x - dv.x * outward.y, -du.y * outward.x + du.x * outward.y) / (abs(det) > 1e-12f ? det : 1e-12f);
     screenOut /= max(length(screenOut), 0.0001f);
 
-    // Inside the crest pulls in and outside pushes out; the shift is a fraction of the screen height.
     const float2 shift = screenOut * (-x * band) * fade * g_ShockRing.y * (0.025f * Node_ScreenSize().y);
     float3 scene = g_SceneTexture.Sample(LinearClampSampler, Node_ScreenUV(input.position.xy + shift)).rgb;
     scene += Node_SrgbToLinearHdr(float3(1.f, 0.96f, 0.88f) * band * band * fade * g_ShockRing.z);   // scene stays linear
     return float4(scene, 1.f);
 }
 
-// 2B dodge: fine vertical gold streaks and pale ground wisps. The original dash sequence
-// invokes pl000f.eff/536; its texture bindings are not decoded, so these shapes are procedural.
 float g_EvadeStrength = 1.f;
 
 struct EV_VS_OUT
@@ -245,11 +232,6 @@ float4 PS_Evade(EV_GS_OUT input) : SV_TARGET0
     return Node_EffectToLinear(float4(color * strength, strength));
 }
 
-// Firework: one burst per draw, one instance per star. Each star's way out is a Fibonacci-sphere direction turned
-// by the burst seed; it flies out fast and slows under drag (most of the radius in the first half second), sags
-// under gravity and dies over the life, so no per-star state is kept on the CPU. Style 0 is a chrysanthemum (thin
-// trails of the last FIREWORK_TRAIL seconds of flight that twinkle as they die), style 1 a cluster of balls in
-// mixed colours (the park's purple, green and white balls). g_QuadTint is the burst colour (a: brightness).
 float4 g_FireworkBurst = float4(0.f, 0.f, 0.f, 0.f);    // xyz centre (world), w age (s)
 float4 g_FireworkShape = float4(20.f, 2.f, 0.f, 0.f);   // x radius (m), y life (s), z seed, w style
 uint g_FireworkStars = 1;
@@ -277,7 +259,7 @@ struct FW_VS_OUT
 struct FW_GS_OUT
 {
     float4 position : SV_POSITION;
-    float2 uv : TEXCOORD0;      // x across (-1..1), y along in half widths: 0 at the head, -trail at the tail
+    float2 uv : TEXCOORD0;
     float3 color : TEXCOORD1;
     float strength : TEXCOORD2;
     float trail : TEXCOORD3;
@@ -316,7 +298,6 @@ void GS_Firework(point FW_VS_OUT input[1], inout TriangleStream<FW_GS_OUT> strea
         return;
     const float3 head = input[0].worldPosition;
     const float3 look = normalize(g_CameraPosition.xyz - head);
-    // A streak runs from its tail to its head as seen from the camera; balls (and a streak seen end on) stay round.
     float3 along = head - input[0].tailPosition;
     along -= look * dot(along, look);
     const float trailLength = sqrt(dot(along, along));
@@ -324,7 +305,6 @@ void GS_Firework(point FW_VS_OUT input[1], inout TriangleStream<FW_GS_OUT> strea
     const float3 across = normalize(cross(along, look));
     const float halfWidth = input[0].size * 0.5f;
     const float trail = trailLength / halfWidth;
-    // Corners in half widths: across -1..1, along from one width past the tail to one past the head.
     const float2 corners[4] = { float2(-1.f, 1.f), float2(1.f, 1.f), float2(-1.f, -1.f - trail), float2(1.f, -1.f - trail) };
     [unroll] for (uint c = 0; c < 4; ++c)
     {
@@ -341,30 +321,21 @@ void GS_Firework(point FW_VS_OUT input[1], inout TriangleStream<FW_GS_OUT> strea
 
 float4 PS_Firework(FW_GS_OUT input) : SV_TARGET0
 {
-    // A tight white-hot core inside a coloured line, both rounded at the ends; a streak dims toward its tail.
     const float along = input.uv.y > 0.f ? input.uv.y : min(input.uv.y + input.trail, 0.f);
     const float d2 = input.uv.x * input.uv.x + along * along;
     const float toHead = input.trail > 0.05f ? saturate(1.f + input.uv.y / input.trail) : 1.f;
     const float glow = exp(-d2 * 6.f) * (0.1f + 0.9f * toHead * toHead);
     const float core = exp(-d2 * 28.f) * toHead * toHead * toHead;
-    // The colour carries the brightness (a); the core stays a thin white line so a fresh burst keeps its hue.
     const float3 color = (input.color * glow * g_QuadTint.a + core * 0.7f) * input.strength;
     clip(max(color.r, max(color.g, color.b)) - 0.002f);
     return float4(color, 0.f);
 }
 
-// PS_Firework in the linear HDR scene: SparkEffect's spray (RENDERGROUP::BLEND). Firework's own passes draw in WORLDUI
-// after PS_Grade and stay display colour.
 float4 PS_SprayScene(FW_GS_OUT input) : SV_TARGET0
 {
     return Node_EffectToLinear(PS_Firework(input));
 }
 
-// Spark spray (SparkEffect): a hit's fine sparks in one draw, one instance each, placed from the instance index as
-// Firework places its stars. Each flies out within a cone round the axis (spread 0: along it, 1: anywhere over its
-// half), slows under drag and falls, and is drawn by GS_Firework as a streak back to where it was trail seconds before,
-// so a fast spark is long and a slowing one shrinks toward a point. It leaves white-gold, cools to g_QuadTint (a:
-// brightness) and flickers as it dies.
 float4 g_SprayBurst = float4(0.f, 0.f, 0.f, 0.f);       // xyz origin (world), w age (s)
 float4 g_SprayAim = float4(0.f, 1.f, 0.f, 0.5f);        // xyz axis (unit), w spread
 float4 g_SprayMotion = float4(5.f, 10.f, 9.f, 3.f);     // xy speed range (m/s), z gravity (m/s^2), w drag (1/s)
@@ -382,7 +353,6 @@ FW_VS_OUT VS_Spray(VS_IN input)
 {
     const float i = (float)input.instanceId;
     const float seed = g_SprayLook.w;
-    // A random way out, folded onto the axis's half and drawn toward the axis as the spread narrows.
     const float z = Node_Hash11(i * 1.37f + seed) * 2.f - 1.f;
     const float phi = Node_Hash11(i * 2.71f + seed * 3.f) * TWO_PI;
     const float ring = sqrt(saturate(1.f - z * z));
@@ -410,10 +380,6 @@ FW_VS_OUT VS_Spray(VS_IN input)
     return output;
 }
 
-// Confetti (ConfettiEffect): a park machine's fistful of paper, one instance per piece placed from its index. Each
-// leaves within a cone round the throw, the air takes its speed and it settles to a slow swaying fall, comes to rest on
-// the floor and fades at the end of its life. g_DiffuseTexture is the 4 x 30 atlas: a piece keeps one paper (column) and
-// tumbles through the frames (rows) at its own rate.
 float4 g_ConfettiBurst = float4(0.f, 0.f, 0.f, 0.f);   // xyz origin (world), w age (s)
 float4 g_ConfettiAim = float4(0.f, 1.f, 0.f, 0.f);     // xyz throw (unit), w seed
 float g_ConfettiFloor = 0.f;                           // world y the pieces rest on
@@ -450,7 +416,6 @@ CF_VS_OUT VS_Confetti(VS_IN input)
     const float3 way = axis * cosine + (side * cos(phi) + side2 * sin(phi)) * ring;
     const float speed = lerp(2.f, 5.f, Node_Hash11(i * 3.91f + seed * 5.f));
 
-    // Thrown out and slowed by the air (v (1 - e^-dt) / d) while sinking toward the settled fall.
     const float age = g_ConfettiBurst.w;
     const float slow = (1.f - exp(-CONFETTI_DRAG * age)) / CONFETTI_DRAG;
     float3 position = g_ConfettiBurst.xyz + way * speed * slow;

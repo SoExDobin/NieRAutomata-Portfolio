@@ -4,9 +4,6 @@
 #include "EngineShaderSceneTexture.hlsli"
 #include "EngineShaderScreenPass.hlsli"
 
-// ObjectBuffer g_WorldMatrix places the screen quad, ScreenBuffer projects it.
-// CameraBuffer is the scene camera of the view being lit, LightBuffer the light being drawn.
-
 texture2D g_Texture;
 texture2D g_DiffuseTexture;
 texture2D g_NormalTexture;
@@ -16,9 +13,7 @@ texture2D g_SpecularTexture;
 texture2D g_AOTexture;              // RT_AO, SSAO after blur
 texture2D g_CompareTexture;         // RT_COMPARE (Debug), the reference DIFF_DEBUG subtracts
 Texture3D<float4> g_FroxelTexture;  // Renderer's froxel inject volume (Debug FROXEL_DEBUG tile)
-TextureCube g_EnvironmentCaptureTexture;  // the environment probe capture (Debug ENVIRONMENT_CAPTURE_DEBUG tile)
-// g_DepthTexture (EngineShaderSceneTexture), g_ShadowTexture, the shadow nodes and PointClampSampler/ShadowSampler
-// come from the engine hlsli.
+TextureCube g_EnvironmentCaptureTexture;
 
 float4 PS_Debug(VS_OUT input) : SV_TARGET0
 {
@@ -41,8 +36,6 @@ PS_LIGHT_OUT PS_Directional(VS_OUT input)
     float depth = g_DepthTexture.Sample(LinearClampSampler, input.texcoord).r;
     float3 albedo = g_DiffuseTexture.Sample(LinearClampSampler, input.texcoord).rgb;
     float3 worldPosition = Node_ReconstructWorldPosition(input.texcoord, depth, g_ProjInverseMatrix, g_ViewInverseMatrix);
-    // 가림 = min(SSAO, material AO(RT_MATERIAL.b)): 간접광(환경광, 환경 반사) 전부와 해의 직접 확산광
-    // SSAO_DIRECT_SHARE만 줄인다 (EngineShaderMaterial 0절 가림 계약, 5절).
     const float ssao = g_SSAOParams.w > 0.f ? g_AOTexture.Sample(LinearClampSampler, input.texcoord).r : 1.f;
     const float ao = min(ssao, material.b);
     float3 shade, specular;
@@ -60,15 +53,6 @@ PS_LIGHT_OUT PS_Directional(VS_OUT input)
     return output;
 }
 
-// One point light (lamp, neon) added over the whole screen: diffuse and GGX specular, no ambient, no shadow, with the
-// falloff Node_PointAttenuation (EngineShaderMaterial section 1). Pixels past the range are skipped.
-
-// The point or spot light on this pixel's surface (EngineShaderMaterial sections 1-3): a LightSample with the
-// falloff and cone as attenuation and no shadow, through the same Node_DirectLight as the sun; 0 past the range.
-// Metals (A2's hair, mask 0.97) take no diffuse, so with the GGX highlight alone they read black inside a lit pool;
-// as under the sun they also reflect the surroundings, here the sky gradient with no ambient, as bright as this
-// light makes the pixel (a fill, not an IBL term: the probe sees only the directional light). The fill is
-// environment light, so the material AO occludes it as it does the IBL specular (specular occlusion).
 PS_LIGHT_OUT Node_LocalLight(float2 texcoord, float3 worldPosition, bool spot)
 {
     PS_LIGHT_OUT output;
@@ -111,8 +95,6 @@ PS_LIGHT_OUT PS_Point(VS_OUT input)
     return Node_LocalLight(input.texcoord, worldPosition, false);
 }
 
-// One spot light (a stage spot): the point light narrowed to its cone. Its beam, the light the air inside the cone
-// scatters toward the eye, is in-air light and goes into the froxel volume with the sun (PostProcessShader).
 PS_LIGHT_OUT PS_Spot(VS_OUT input)
 {
     const float depth = g_DepthTexture.Sample(PointClampSampler, input.texcoord).r;
@@ -128,11 +110,7 @@ float4 PS_Combined(VS_OUT input) : SV_TARGET0
     float4 shade = g_ShadeTexture.Sample(LinearClampSampler, input.texcoord);
     float4 specular = g_SpecularTexture.Sample(LinearClampSampler, input.texcoord);
     float4 material = g_MaterialTexture.Sample(LinearClampSampler, input.texcoord);
-    // The G-buffer diffuse target clears to zero, so alpha 0 means no geometry was written
-    // here. This pass runs with no depth test and no blending, so without the clip it would
-    // overwrite whatever the PRIORITY group already drew - the sky box - with black.
     clip(diffuse.a - 0.0001f);
-    // HDR into RT_HDR (screen; PostProcessShader PS_Grade tone maps it once) or a probe face (image-based lighting).
     return float4(Node_CombineLighting(diffuse.rgb, material.r, shade.rgb, specular.rgb), diffuse.a);
 }
 
@@ -184,16 +162,12 @@ float PS_SSAO(VS_OUT input) : SV_TARGET0
     return saturate(1.f - intensity * occlusion / SSAO_SAMPLE_COUNT);
 }
 
-// Ctrl+F1 미리보기 타일(RenderTargetDebugTiles). 그림자 맵은 광원 깊이(가까울수록 어둡다).
-// 정적 그림자 맵.
 float4 PS_ShadowDebug(VS_OUT input) : SV_TARGET0
 {
     const float depth = g_BakedShadowTexture.SampleLevel(LinearClampSampler, input.texcoord, 0).r;
     return float4(depth, depth, depth, 1.f);
 }
 
-// 동적 캐스케이드 한 장. 패스마다 슬라이스를 상수로 컴파일한다(CASCADE0_DEBUG, CASCADE1_DEBUG).
-// 깊이 범위가 캐스터 여유(SHADOW_CASTER_MARGIN 500 m)까지라 캐스터가 0.9 위에 몰려 32제곱으로 펼친다(빈 곳은 1, 흰색).
 float4 PS_CascadeDebug(VS_OUT input, uniform uint cascade) : SV_TARGET0
 {
     const float depth = pow(g_ShadowTexture.SampleLevel(LinearClampSampler, float3(input.texcoord, cascade), 0).r, 32.f);
@@ -210,8 +184,6 @@ float4 PS_DiffDebug(VS_OUT input) : SV_TARGET0
     return float4(value, value, value, 1.f);
 }
 
-// 볼류메트릭 프록셀 주입 볼륨의 가운데(z 0.5) 단면을 점 샘플로(프록셀 칸이 보인다): 소멸(공기 밀도)로 나눈 산란의 절반.
-// 해는 빛 색 x 세기 x pi x 그림자 x 위상, 스팟 빔은 그 색으로 더해진다.
 float4 PS_FroxelDebug(VS_OUT input) : SV_TARGET0
 {
     const float4 froxel = g_FroxelTexture.SampleLevel(PointClampSampler, float3(input.texcoord, 0.5f), 0);
@@ -225,8 +197,6 @@ float4 PS_ChannelDebug(VS_OUT input) : SV_TARGET0
     return float4(value, value, value, 1.f);
 }
 
-// RT_DEPTH: 투영 깊이는 가까운 몇 m 밖이 거의 1이라, View 깊이(m)로 되돌려 1 m 검정 ~ DEPTH_DEBUG_DISTANCE 흰색의
-// 로그 눈금으로 편다(선형이면 발밑 몇 m가 다 검정). 150 m는 프록셀 볼륨의 먼 끝(VOLUMETRIC_DISTANCE)이다. 하늘(깊이 1)도 흰색.
 static const float DEPTH_DEBUG_DISTANCE = 150.f;
 float4 PS_DepthDebug(VS_OUT input) : SV_TARGET0
 {
@@ -236,8 +206,6 @@ float4 PS_DepthDebug(VS_OUT input) : SV_TARGET0
     return float4(value, value, value, 1.f);
 }
 
-// 적분 프록셀 볼륨(g_VolumetricTexture)의 마지막 슬라이스, 곧 먼 끝까지 쌓인 산란을 점 샘플로.
-// 공기 양에 따라 커지지 않게 (1 - 투과율)로 나눠 inject 타일과 같은 단위(소멸로 나눈 산란의 절반)로 둔다.
 float4 PS_FroxelVolumeDebug(VS_OUT input) : SV_TARGET0
 {
     uint3 grid;
@@ -246,7 +214,6 @@ float4 PS_FroxelVolumeDebug(VS_OUT input) : SV_TARGET0
     return float4(saturate(froxel.rgb / max(1.f - froxel.a, 1e-3f) * 0.5f), 1.f);
 }
 
-// Environment cube tiles: longitude-latitude maps, +Z at the centre, +Y at the top, tone mapped like the screen.
 float3 Debug_CubeDirection(float2 texcoord)
 {
     const float longitude = (texcoord.x * 2.f - 1.f) * PI;
@@ -283,12 +250,6 @@ float4 PS_EnvironmentBRDFDebug(VS_OUT input) : SV_TARGET0
     return float4(scaleBias, 0.f, 1.f);
 }
 
-// Furnace (energy check): a white surface under a uniform environment of radiance 1. Each quadrant has x = NdotV and
-// y = roughness (rough at the top); left metalness 0, right 1; top row through the IBL nodes, bottom row through
-// Node_DirectLight with the specular integrated over the hemisphere by GGX importance sampling. The value is drawn
-// x 0.5, so energy 1 reads 50 % grey: the dielectric reads 0.5 in both rows (the base takes 1 - (0.04 A + B), the
-// coat f0 A + B), a metal (A + B) / 2. Both rows use the same height-correlated Smith V, so they differ only by
-// sampling (512 here, 1024 in the LUT). The LUT is used once the probe is ready, else Karis' analytic fit.
 static const uint FURNACE_SAMPLES = 512;
 
 float4 PS_FurnaceDebug(VS_OUT input) : SV_TARGET0
@@ -306,14 +267,12 @@ float4 PS_FurnaceDebug(VS_OUT input) : SV_TARGET0
     float3 specular = 0.f;
     if (input.texcoord.y < 0.5f)
     {
-        // Node_IndirectLight with irradiance / pi = 1 and radiance = 1 (it would read the probe instead).
         shade = surface.diffuseEnergy;
         specular = Node_EnvironmentSpecular(surface, float3(1.f, 1.f, 1.f))
             * Node_SpecularOcclusion(surface.NdotV, 1.f, roughness);
     }
     else
     {
-        // Diffuse: a uniform radiance 1 over the hemisphere is irradiance / pi = 1, one light along the normal.
         LightSample light;
         light.toLight = normal;
         light.diffuse = 1.f;
@@ -321,8 +280,6 @@ float4 PS_FurnaceDebug(VS_OUT input) : SV_TARGET0
         light.visibility = 1.f;
         Node_DirectLight(surface, light, 1.f, shade, specular);
 
-        // Specular: light directions drawn from the GGX half vectors, pdf = D n.h / (4 v.h). Node_DirectLight adds
-        // f_s pi n.l x the specular color, so a color of 1 / (pi pdf N) sums to the estimate of the integral of f_s n.l.
         const float alpha = max(roughness, MIN_ROUGHNESS) * max(roughness, MIN_ROUGHNESS);
         light.diffuse = 0.f;
         [loop] for (uint i = 0; i < FURNACE_SAMPLES; ++i)
@@ -367,8 +324,6 @@ float PS_SSAO_Blur(VS_OUT input) : SV_TARGET0
     return weightSum > 0.f ? sum / weightSum : 1.f;
 }
 
-// 가림 컬링: 줄인 깊이 텍셀 하나가 덮는 8×8(OCCLUSION_DEPTH_BLOCK) View 픽셀 중 가장 먼 깊이.
-// 화면 밖 Load는 0이라 최댓값에 끼지 않는다.
 float PS_DepthReduce(VS_OUT input) : SV_TARGET0
 {
     const int2 origin = int2(input.position.xy) * 8;

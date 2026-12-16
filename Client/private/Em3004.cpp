@@ -42,7 +42,6 @@ HRESULT Em3004::Initialize(void* arg)
 	// Under half of em0010's 2000 (em3004BaseInfo HP 10000 is on the original's scale).
 	m_MaxHp = 500.f;
 	m_Hp = m_MaxHp;
-	// Hung from its strings, it stands its ground: whatever runs into it is pushed out instead (Pl0000::OnCollisionStay).
 	m_IsStatic = true;
 
 	if (FAILED(Ready_PartObjects()))
@@ -106,7 +105,6 @@ void Em3004::TakeDamage(const DAMAGE_INFO& dmgInfo)
 	Play_HitSFX(dmgInfo);
 	DisplaySparkEffect(dmgInfo.attackType, dmgInfo.hitPosition, dmgInfo.hitRotation);
 
-	// Pod bullets (no groggy weight) only chip HP; a sword or the pod laser makes it flinch once it has landed.
 	if (dmgInfo.groggyWeight > 0.f && !Is_State(EM3004_STATE::FALL))
 		Change_State(EM3004_STATE::HIT);
 

@@ -63,7 +63,6 @@ Bool CommunicationUI::Add_SubtitleLine()
 HRESULT CommunicationUI::Ready_Layout(const Shared<GameObject>& pod, const wstring& portraitTag)
 {
     m_Pod = pod;
-    // The antenna's light cone (apex at the texture's top) is laid in canvas pixels behind the window.
     m_Beam = Add_Image(static_pointer_cast<UIPanel>(shared_from_this()), L"PodBeam", L"Comm_PodBeam", 0.f, 0.f, 1.f, 1.f, 0.45f);
     if (!m_Beam) return E_FAIL;
     m_Beam->Set_AnchorState(UI_ANCHOR::TOP_LEFT);
@@ -74,8 +73,6 @@ HRESULT CommunicationUI::Ready_Layout(const Shared<GameObject>& pod, const wstri
     podDesc.sizeX = 220.f; podDesc.sizeY = 144.f;
     if (FAILED(Add_Child(Get_LevelIndex(), L"UIPanel", L"PodPanel", &podDesc))) return E_FAIL;
     m_PodPanel = static_pointer_cast<UIPanel>(Find_Child(L"PodPanel"));
-    // One compact rectangle contains both the signal graphics and the upright portrait.
-    // Keep all content inset from its thin outer frame, with a shared internal divider.
     if (!Add_Image(m_PodPanel, L"Backing", L"UI_HUD_Black", 0.f, 0.f, 220.f, 144.f, 0.22f) ||
         !(m_Portrait = Add_Image(m_PodPanel, L"Portrait", portraitTag, 64.f, 0.f, 80.f, 128.f)) ||
         !Add_Image(m_PodPanel, L"Top", L"UI_HUD_Ivory", 0.f, -71.f, 220.f, 2.f, 0.65f) ||
@@ -149,8 +146,6 @@ void CommunicationUI::Show_Line(const wstring& /*speaker*/, const wstring& text)
 void CommunicationUI::Layout_Subtitle(Float viewportWidth, Float viewportHeight)
 {
     m_SubtitleViewport = Vector2{ viewportWidth, viewportHeight };
-    // TextUI scales uniformly by viewport height, while UIImage uses the canvas axes.
-    // Convert measured text widths into canvas units to also fit narrow game views.
     const Float widthScale = 1920.f * viewportHeight / (1080.f * viewportWidth);
     const Float paddingX = 24.f * widthScale;
     const Float maxTextWidth = 1728.f - 2.f * paddingX;
@@ -169,7 +164,6 @@ void CommunicationUI::Layout_Subtitle(Float viewportWidth, Float viewportHeight)
     // Separate TextUI lines keep shorter wrapped lines individually centred.
     while (m_SubtitleLines.size() < lines.size())
         if (!Add_SubtitleLine()) { Hide_Line(); return; }
-    // Communication_32.spritefont is Noto Sans KR 32, whose generated line spacing is 32 + 7 pixels.
     const Float extraHeight = static_cast<Float>(lines.size() - 1) * 39.f * 0.90f;
     const Float panelHeight = extraHeight + 39.f * 0.90f + 24.f;
     for (size_t i = 0; i < m_SubtitleLines.size(); ++i)
@@ -182,7 +176,6 @@ void CommunicationUI::Layout_Subtitle(Float viewportWidth, Float viewportHeight)
         m_SubtitleSplits[i].second->Set_Text(lines[i]);
         textLine->Get_Transform()->Set_LocalPosition(0.f, static_cast<Float>(i) * 39.f * 0.90f - extraHeight * 0.5f, 0.f);
     }
-    // As in the reference, the band runs edge to edge; only its height follows the line count.
     const Float panelWidth = 1920.f;
     m_SubtitlePanel->Get_Transform()->Set_LocalPosition(0.f, 540.f - 24.f - panelHeight * 0.5f, 0.f);
     m_SubtitlePanel->Get_Transform()->Set_LocalScale(panelWidth, panelHeight, 1.f);
@@ -295,7 +288,6 @@ void CommunicationUI::Update_Glitch(Float timeDelta)
     if (m_GlitchLeft > 0.f) m_GlitchLeft -= dt;
     else if ((m_GlitchNext -= dt) <= 0.f) Start_Glitch(0.05f + 0.08f * Random01(), 0.45f + 0.4f * Random01());
     const Bool glitching = m_GlitchLeft > 0.f;
-    // Re-rolled about 40 times a second so the tear jumps instead of sliding; everything snaps back after a burst.
     if (glitching && (m_GlitchStep -= dt) <= 0.f)
     {
         m_GlitchStep = 0.025f;
@@ -356,7 +348,6 @@ void CommunicationUI::Update_Beam(const Vector2& apex, Bool apexVisible, const V
     const Vector2 middle = (apex + panel) * 0.5f;
     m_Beam->Get_Transform()->Set_LocalPosition(middle.x + m_PodJitter * 0.5f, middle.y, 0.f);
     m_Beam->Get_Transform()->Set_LocalScale((std::max)(0.001f, std::min(150.f, length * 1.4f) * m_OpenWidth), length, 1.f);
-    // Canvas y runs down; the texture's apex-to-base (its -y) turns onto the apex-to-window direction.
     m_Beam->Get_Transform()->Set_LocalRotation(0.f, 0.f, XMConvertToDegrees(std::atan2(direction.x, direction.y)));
     const Float hum = 0.85f + 0.15f * std::sin(m_Time * 9.f);
     m_Beam->Get_Component<Texture>()->Set_RGBA(Color{ 0.92f, 0.90f, 0.86f, 0.35f * hum * m_Flicker * m_Opacity });

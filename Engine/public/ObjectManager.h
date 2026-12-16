@@ -41,8 +41,6 @@ public:
 	const unordered_map<RuntimeObjectId, Shared<GameObject>>& Get_GameObjects(uint32 levIndex);
 	Shared<GameObject> Find_ObjectByObjectTag(uint32 levIndex, const wstring& tagName);
 
-	/* The level a GameObject being cloned will be added to. GameObject::Initialize takes it first,
-	   before it creates children, so a scene-loaded object knows its level while the current level is still Loading. */
 	void Prepare_InitializingLevel(uint32 levIndex) { m_InitializingLevel = levIndex; }
 	uint32 Consume_InitializingLevel() noexcept { return std::exchange(m_InitializingLevel, UINT_MAX); }
 

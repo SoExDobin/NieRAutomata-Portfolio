@@ -3,9 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Phase 2: gets up to run (101a) and runs at the player (1010) until it is close enough to jump-stomp. With its puppets
-// all down it stops to rest (StateEm3000_Phase2Groggy). It cries out as it sets off and every so often as it runs
-// (em3000_vo_chase: vo_em3000 0075/0087/0089/0093, short random barks no seq places).
 class CLIENT_DLL StateEm3000_Chase final : public StateEm3000
 {
 public:
@@ -23,7 +20,6 @@ private:
 
 	static constexpr Double VoiceMinWait = 2.5;
 	static constexpr Double VoiceMaxWait = 4.5;
-	// Between StompSureRange and StompRange it stomps on half its rolls; a miss keeps it after the player until the next roll.
 	static constexpr Double StompChance = 0.5;
 	static constexpr Float StompRetryTime = 1.f;
 

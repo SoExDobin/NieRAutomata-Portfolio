@@ -27,7 +27,7 @@ private:
 
 	Pl0000::PL0000_STATE m_PrevMoveState{};
 	Bool m_CanDoubleJump{ true };
-	Bool m_CanAirEvade{ true };		// one air dodge per airtime, given back by the next jump from the ground
+	Bool m_CanAirEvade{ true };
 	Float JumpScalar{};
 	unordered_set<uint32> m_EnterAnim;
 

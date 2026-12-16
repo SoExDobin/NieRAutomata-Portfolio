@@ -11,13 +11,6 @@ NS_BEGIN(Client)
 class HpBarWorldUI;
 class Monster;
 
-/* The big bosses' WARNING (Em3000 when its spots come on, Em8000 when its entrance ends), laid out and timed as the
-   reference plays it (0:36~0:38) but in the user's orange Alert set
-   (Texture/UI/Alert): a full-width band of Alert_Block_Small tiles (band, framing lines and dots) with "- WARNING -", a
-   line with a dot at each end and the boss's name under it, all in Alien_Alert's dark text colour. It holds for a
-   second, folds into a bright ivory streak, rises with the line and the name to where the boss's HP bar floats and
-   narrows into that bar, which shows from then on. Only the bar's name differs between bosses. One per entrance, made
-   at runtime and gone when it lands; it plays core_warning as it opens. */
 class CLIENT_DLL BossAlert final : public UIPanel
 {
 public:

@@ -23,7 +23,7 @@ HRESULT UIManager::Ready_Resources()
 {
     if (m_ResourcesReady) return S_OK;
     if (m_ResourcesFailed) return E_FAIL;
-    m_ResourcesFailed = true; // A failure is logged once per ClientApp, never retried each frame.
+    m_ResourcesFailed = true;
     const auto loadTexture = [](const tChar* file, const tChar* tag) {
         return GAME_INSTANCE->Load_Texture(ETOI(LEVEL::STATIC), (CommunicationPath / file).c_str(), 1, tag);
     };
@@ -50,7 +50,6 @@ HRESULT UIManager::Ready_Resources()
     for (const auto& [file, tag] : { pair{ L"Call.wav", L"Comm_Call" }, pair{ L"Open.wav", L"Comm_Open" }, pair{ L"Close.wav", L"Comm_Close" } })
         if (!GAME_INSTANCE->Is_SoundLoaded(tag) && FAILED(GAME_INSTANCE->Load_Sound(tag, { (CommunicationPath / file).wstring() })))
             LOG_WARN(L"[Communication] Missing optional signal {}", tag);
-    // Voice/<audio event>__<media id>.wav registers under its audio event, the voiceTag Scenario.json names.
     std::error_code error;
     for (const auto& entry : filesystem::directory_iterator(CommunicationPath / L"Voice", error))
     {
@@ -143,15 +142,12 @@ void UIManager::Begin_Line()
         Start_Line();
         return;
     }
-    // Only a call from someone else (an operator, the commander) rings; the Pod beside the player just speaks.
     if (!Is_Remote(line))
     {
         if (!panelOpen) view->Show_Connected();
         Start_Line();
         return;
     }
-    // Rings once per conversation, also when the call comes in over the Pod's own report; after the player's
-    // reply the window reopens on the live link.
     const auto begin = m_Current.lines.begin();
     if (std::any_of(begin, begin + m_LineIndex, [this](const CommunicationLine& earlier) { return Is_Remote(earlier); }))
     {
@@ -182,7 +178,6 @@ void UIManager::Start_Line()
     m_HasVoice = !line.voiceTag.empty() && GAME_INSTANCE->Is_SoundLoaded(line.voiceTag);
     if (m_HasVoice)
     {
-        // Voice files are levelled to -16 LUFS (normalize_voices.py), above the ~-19 LUFS level BGM.
         GAME_INSTANCE->PlaySoundFX(line.voiceTag, VoiceChannel, 1.f);
         m_HasVoice = GAME_INSTANCE->Is_SoundPlaying(VoiceChannel);
     }
@@ -192,8 +187,6 @@ void UIManager::Start_Line()
 Bool UIManager::Is_CommunicationPlaying() const { return m_State != State::IDLE || !m_Pending.empty(); }
 void UIManager::Finish_Communication()
 {
-    // Short battle exchanges leave room for combat sounds. Phase changes can bypass this pause, and so does 9S's call:
-    // it explains the puppets the rage scream just brought down, so it follows the rage exchange at once.
     if (m_CurrentCue >= COMMUNICATION_CUE::EM3000_ENCOUNTER && m_CurrentCue < COMMUNICATION_CUE::AFTER_EM3000 &&
         (m_Pending.empty() || m_Pending.front() != COMMUNICATION_CUE::EM3000_PUPPETS))
         m_ScenarioDelay = 4.f;
@@ -293,7 +286,7 @@ void UIManager::Update(LEVEL level, Float timeDelta, Bool entryReady)
         auto desc = m_Scenarios[static_cast<size_t>(cue)];
         desc.pod = Find_Pod();
         if (desc.pod.expired() && std::any_of(desc.lines.begin(), desc.lines.end(), [](const CommunicationLine& line) { return line.showPodUI; }))
-            return; // Remote speech waits for the actual Pod; player-only subtitles need no anchor.
+            return;
         m_Pending.pop_front();
         if (Play_Communication(desc)) m_CurrentCue = cue;
         else LOG_ERROR(L"[Communication] Failed to start runtime view");
@@ -320,7 +313,6 @@ void UIManager::Update(LEVEL level, Float timeDelta, Bool entryReady)
             GAME_INSTANCE->StopSound(VoiceChannel);
             view->Hide_Line();
             ++m_LineIndex;
-            // A2 reacts to the park first; the panorama pauses the following lines through the level's UI gate.
             if (m_CurrentCue == COMMUNICATION_CUE::PARK_ENTRANCE && m_LineIndex == 1)
                 if (const auto client = ClientApp::GetInstance())
                     client->Play_CameraEvent(CAMERA_EVENT::PARK_ARRIVAL);

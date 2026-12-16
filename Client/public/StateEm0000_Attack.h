@@ -3,9 +3,6 @@
 
 NS_BEGIN(Client)
 
-/* One attack picked by distance on entry (Em0000::Choose_Attack), its clips chained: the body tackle dives, slides on its
-   belly and gets up; Emb001's trumpet is raised, blown for n_TrumpetTime while it keeps turning toward the player (Emb001
-   fires the orbs) and lowered. It turns toward the player during the wind-up and commits after it. */
 class CLIENT_DLL StateEm0000_Attack final : public StateEm0000
 {
 public:

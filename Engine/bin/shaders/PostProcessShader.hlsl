@@ -4,44 +4,21 @@
 #include "EngineShaderSceneTexture.hlsli"
 #include "EngineShaderScreenPass.hlsli"
 
-// Screen post-processing after the deferred composite (Renderer, POSTPROCESS passes). The bloom is BloomShader.
-// ObjectBuffer g_WorldMatrix places the screen quad, ScreenBuffer projects it, CameraBuffer is the view's camera,
-// LightBuffer the active directional light (Renderer::Bind_ForwardLighting, with the cascaded shadow and RT_DEPTH),
-// PostProcessBuffer the grading and volumetric values, BeamBuffer the spot beams in the air (froxel inject). The froxel
-// passes are compute passes (no input layout).
-
 texture2D g_Texture;                // pass input: RT_HDR, the linear HDR scene (grade)
-// RT_DEPTH, the froxel volume g_VolumetricTexture, RT_BLOOM and RT_EMISSIVE (read when g_Glow.x is set) come from
-// EngineShaderSceneTexture.
 
-// ---- Volumetric light (Ctrl+F4): froxel volume ----
-// A volume aligned with the view frustum (Renderer::Render_Volumetric, FROXEL_GRID_* in Engine_Rendering_Const.h):
-// screen x and y, and view depth in slices spaced exponentially from the near distance (g_VolumetricPhase.y) to the
-// far end (g_Volumetric.z); slice 0 also covers the camera up to its far edge, and nothing is added past the far end.
-// 1) FroxelInject, per froxel: the extinction (air density, Node_VolumetricDensity) and the light scattered toward the
-//    eye per metre, in the light unit (Node_VolumetricInScatter): the shadowed sun, and the spot beams (BeamBuffer)
-//    with their falloff and cone. Both are the mean of FROXEL_SHADOW_TAPS taps along the froxel's depth, so moving
-//    characters cut the sun's shafts as buildings do. Beams cast no shadow and add no extinction.
-// 2) FroxelIntegrate, per screen column front to back: the light scattered so far and the transmittance at each
-//    slice's far edge, with the energy-conserving step integral (Hillaire 2015) instead of a plain sum.
-// 3) Grade: one trilinear lookup at the pixel's own view depth (Node_SampleFroxel), so silhouettes stay sharp without
-//    a depth-aware upsample (Wronski 2014). No temporal reprojection: nothing is jittered per frame, so nothing flickers.
-RWTexture3D<float4> g_FroxelOutput;  // compute output: inject (rgb in-scatter, a extinction) or integrated (rgb scattered, a transmittance)
+RWTexture3D<float4> g_FroxelOutput;
 Texture3D<float4> g_FroxelInput;     // FroxelIntegrate input: the inject volume
 
-static const uint FROXEL_THREADS = 8;        // thread group FROXEL_THREADS x FROXEL_THREADS (FROXEL_THREAD_GROUP in C++)
+static const uint FROXEL_THREADS = 8;
 static const uint FROXEL_SHADOW_TAPS = 4;
 static const float3 VOLUMETRIC_WIND = float3(1.2f, 0.f, 0.6f);  // m/s the density noise drifts with
 static const float SPOT_BEAM_PHASE_G = 0.3f;                    // Henyey-Greenstein g of the spot beams
 
-// View depth (m) of slice boundary k: 0 for k = 0, then exponential from the near distance to the far end at k = slices.
 float Froxel_SliceDepth(float k, float slices)
 {
     return k <= 0.f ? 0.f : g_VolumetricPhase.y * exp(log(g_Volumetric.z / g_VolumetricPhase.y) * k / slices);
 }
 
-// View-space ray through screen uv, scaled to view depth 1: the view position at depth d is ray * d, and its length
-// is the metres of ray per metre of view depth.
 float3 Froxel_ViewRay(float2 uv)
 {
     const float4 viewPosition = mul(float4(uv.x * 2.f - 1.f, (1.f - uv.y) * 2.f - 1.f, 1.f, 1.f), g_ProjInverseMatrix);
@@ -53,8 +30,6 @@ float3 Froxel_WorldPosition(float3 ray, float viewDepth)
     return mul(float4(ray * viewDepth, 1.f), g_ViewInverseMatrix).xyz;
 }
 
-// Air density (1/m) at a world position: g_Volumetric.y varied by up to +-g_VolumetricPhase.z with the engine 3D fBm,
-// one noise tile every 1 / g_VolumetricPhase.w metres, drifting with the wind on the main timer.
 float Node_VolumetricDensity(float3 worldPosition)
 {
     const float3 uvw = (worldPosition - VOLUMETRIC_WIND * g_Time.x) * g_VolumetricPhase.w;
@@ -62,8 +37,6 @@ float Node_VolumetricDensity(float3 worldPosition)
     return g_Volumetric.y * max(1.f + g_VolumetricPhase.z * (noise * 2.f - 1.f), 0.f);
 }
 
-// Sun visibility of a point in the air (1 lit): one tap of the baked static map, darkened by one tap of the dynamic
-// cascade that covers its view depth. No PCF: the froxel takes several taps along its depth instead.
 float Node_VolumetricLit(float3 worldPosition, float viewDepth)
 {
     if (g_ShadowParams.x <= 0.f)
@@ -75,15 +48,11 @@ float Node_VolumetricLit(float3 worldPosition, float viewDepth)
     return lit;
 }
 
-// The sun's Henyey-Greenstein phase toward the eye for a world view direction (1/sr, normalized), larger toward the sun.
 float Node_VolumetricPhase(float3 direction)
 {
     return Node_HenyeyGreenstein(dot(direction, -normalize(g_LightDir.xyz)), g_VolumetricPhase.x);
 }
 
-// Light the spot beams scatter toward the eye at a world position, per unit of radiance (x pi in
-// Node_VolumetricInScatter): colour x beam scattering x falloff x cone x phase, summed over BeamBuffer.
-// direction is the view ray (camera -> point), so light travelling along fromLight turns by dot(fromLight, -direction).
 float3 Node_BeamScatter(float3 worldPosition, float3 direction)
 {
     float3 scattering = 0.f;
@@ -102,17 +71,12 @@ float3 Node_BeamScatter(float3 worldPosition, float3 direction)
     return scattering;
 }
 
-// Light scattered toward the eye per metre at a point in the air, in the light unit (a light colour is irradiance / pi,
-// so x pi): the sun, colour x g_Volumetric.x x air density x shadow x phase, plus the spot beams. The froxel inject and
-// the reference march share it, so the diff tile measures only the froxel approximation.
 float3 Node_VolumetricInScatter(float3 worldPosition, float viewDepth, float density, float sunPhase, float3 direction)
 {
     const float3 sun = g_LightDiffuse.rgb * g_Volumetric.x * density * Node_VolumetricLit(worldPosition, viewDepth) * sunPhase;
     return PI * (sun + Node_BeamScatter(worldPosition, direction));
 }
 
-// The step integral of in-scatter S over a step of length d with extinction sigma, light dimmed inside the step too:
-// S d (1 - exp(-sigma d)) / (sigma d). The series keeps it at S d where the air is clear (beams with no air density).
 float3 Froxel_StepScattering(float3 inScatter, float extinction, float stepLength, float stepTransmittance)
 {
     const float opticalDepth = extinction * stepLength;
@@ -163,8 +127,6 @@ void CS_FroxelIntegrate(uint3 id : SV_DispatchThreadID)
     }
 }
 
-// The integrated volume at screen uv and view depth: rgb light scattered toward the eye (light unit, Grade adds it),
-// a transmittance. Texel k holds slice k's far edge; short of the first edge the values fade to none.
 float4 Node_SampleFroxel(float2 uv, float viewDepth)
 {
     uint3 grid;
@@ -183,16 +145,11 @@ float4 Node_PixelFroxel(float2 uv, float depth)
     return Node_SampleFroxel(uv, depth < 1.f ? Node_ViewDepth(depth, g_ProjMatrix) : g_Volumetric.z);
 }
 
-// Debug (Ctrl+F1): the scattered light Grade adds (sun and beams, light unit), into RT_VOLUMETRIC, the target
-// VolumetricReference is compared with.
 float4 PS_FroxelResolve(VS_OUT input) : SV_TARGET0
 {
     return float4(Node_PixelFroxel(input.texcoord, g_DepthTexture.Sample(PointClampSampler, input.texcoord).r).rgb, 1.f);
 }
 
-// Debug reference (Ctrl+F1, RT_COMPARE): the same air marched per pixel in VOLUMETRIC_REFERENCE_STEPS steps to the
-// opaque surface or the far end, with the same density, shadow, phase and beams (Node_VolumetricInScatter). The froxel
-// volume approximates this; the diff tile shows abs(RT_VOLUMETRIC - RT_COMPARE) x 64. Remove once signed off.
 static const uint VOLUMETRIC_REFERENCE_STEPS = 256;
 float4 PS_VolumetricReference(VS_OUT input) : SV_TARGET0
 {
@@ -219,18 +176,11 @@ float4 PS_VolumetricReference(VS_OUT input) : SV_TARGET0
     return float4(scattering, 1.f);
 }
 
-// Screen glitch (Renderer::Start_ScreenGlitch), both strengths fading to 0: by g_Glow.z red and blue are read up to
-// GLITCH_SPLIT apart sideways in opposite directions (the colour split alone for a perfect dodge or a shockwave),
-// by g_Glow.w (a hit) of GLITCH_BANDS rows the more the stronger also slip sideways by up to GLITCH_SLIP, both
-// re-picked GLITCH_RATE times a second (g_Time). The bloom and glow split with the scene, so the bright sparks part
-// widest. Tuned on screen.
 static const float GLITCH_SPLIT = 0.006f;
 static const float GLITCH_SLIP = 0.03f;
 static const float GLITCH_BANDS = 36.f;
 static const float GLITCH_RATE = 24.f;
 
-// The fogged screen at uv with its bloom and glow. The bloom already carries the level's bloom intensity
-// (BloomShader, Renderer::Render_Bloom); the glow is added unfogged on top.
 float3 Node_GradeSource(float2 uv)
 {
     float3 color = Node_ApplyFog(g_Texture.Sample(PointClampSampler, uv).rgb, uv);
@@ -241,15 +191,6 @@ float3 Node_GradeSource(float2 uv)
     return color;
 }
 
-// Resolve of RT_HDR to the view target after BLEND/DISTORTION/EMISSIVE, every frame: g_Texture is the HDR scene, sky
-// and effects included, so an area darkening (sewer) or a level's look (bright day, night) covers everything but the UI.
-// Order: fog, bloom, glow, volumetric (all linear HDR) -> exposure g_ColorGrade.x -> Node_ToneMap (the only tone
-// map) -> Node_LinearToSrgb (the only encode) -> contrast, saturation and tint on the display value, as levels tuned them.
-// With the volumetric light on, opaque geometry first fades into the ambient-colored haze by the froxel transmittance
-// (none added past the far end, so the far city stays readable), then the light scattered toward the eye (the shadowed
-// sun and the spot beams, already in the light unit) is added. The sky keeps its own color and gets only the
-// scattering, so light shafts and beams show against it.
-// The level fog (Node_ApplyFog) comes first, then the bloom, read through the glitch's offsets while one runs.
 float4 PS_Grade(VS_OUT input) : SV_TARGET0
 {
     float3 color;

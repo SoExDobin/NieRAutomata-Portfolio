@@ -121,8 +121,6 @@ HRESULT PrototypeManager::Add_Prototype(uint32 levIndex, const Shared<Object>& o
 
 HRESULT PrototypeManager::Clear_Prototypes()
 {
-    // 레벨 0 (Static/Engine)은 엔진의 핵심 데이터이므로 전체 삭제 시에도 보존합니다.
-    // 일반적인 씬 전환이나 에디터 리셋 시에는 레벨 1 이상의 가용 레벨 데이터만 삭제합니다.
     for (uint32 i = 1; i < m_LevelCount; ++i) {
         m_GameObjects[i].clear();
         m_Components[i].clear();

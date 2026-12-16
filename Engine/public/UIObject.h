@@ -27,7 +27,6 @@ public:
     Float Get_SizeY() const { return m_Transform->Get_LocalScale().y; }
     void Set_AnchorState(UI_ANCHOR anchor) { m_Anchor = anchor; Update_UITransform(); }
     UI_ANCHOR Get_AnchorState() const { return m_Anchor; }
-    // The anchor as its UI_ANCHOR index, as reflection saves it; an index past BOTTOM_RIGHT is rejected.
     uint32 Get_AnchorIndex() const { return static_cast<uint32>(m_Anchor); }
     HRESULT Set_AnchorIndex(uint32 anchor);
     Vector2 Get_AnchorPos() const;

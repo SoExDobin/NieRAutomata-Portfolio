@@ -104,7 +104,6 @@ void StateEm8000::Turn_ToRoot() const
 	const Shared<Model> model = body->Get_ModelComponent();
 	const int32 root = model->Get_BoneIndexByName("em8000");
 	if (root < 0) return;
-	// The root rotation is a yaw on top of the bind pose's tilt about X, so the root's X axis turns by just the yaw.
 	const Matrix world = body->Get_CombinedWorldMatrix();
 	const Vector3 now = Vector3::TransformNormal(Vector3::UnitX, model->Get_BoneMatrix(root) * world);
 	const Vector3 bind = Vector3::TransformNormal(Vector3::UnitX, model->Get_BindBoneMatrix(root) * world);

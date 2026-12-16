@@ -33,7 +33,6 @@ public:
     static void Critical(spdlog::source_loc loc, const std::wstring& message);
 
     static void SetLogCallback(LogCallback callback);
-    /* Release Launcher never initializes the logger, so LOG_* stops here before formatting. */
     static bool Is_Enabled();
 };
 NS_END

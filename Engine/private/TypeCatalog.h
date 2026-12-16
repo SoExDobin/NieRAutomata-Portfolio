@@ -12,7 +12,6 @@ class Object;
 class Registry final : public EngineManager {
     NO_COPY(Registry)
 public:
-	// An RTTR property and how to reach its declaring type from an Object (no RTTR base info exists).
 	struct RTTRProperty final {
 		rttr::property property;
 		rttr::instance(*toInstance)(Object&);

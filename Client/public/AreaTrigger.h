@@ -12,16 +12,6 @@ NS_BEGIN(Client)
 
 class DirectionalLight;
 
-/* Scene-placed box (its OBBCollider's Offset/Extents) that reacts to the player:
-   - LightOverride: the level's DirectionalLight blends to LightColor/LightAmbient/LightExposure/LightFogOpacity while the
-     player is inside (an interior turns the level fog off with LightFogOpacity 0). The area is indoors, so the sky's
-     Firework loops are silenced meanwhile (em3000's dome).
-   - NextLevel: entering loads that level through Loading (-1 = none); the fade waits until no communication plays.
-     The way out is marked on the floor under the box: coreeff 102/11 (a square frame) glows pale gold in the EMISSIVE
-     group, its line stretched along the box's footprint, so it reads in the dark.
-   - Communication: entering queues that COMMUNICATION_CUE once per level visit (-1 = none, 0 = CityBriefing,
-     4 = CityHandover, the call before the Level 4 fade; 5 = ParkBriefing, 6 = ParkEntrance).
-   - SoundEmitter component: with a SoundTag it loops that ambience at the trigger's position. */
 class CLIENT_DLL AreaTrigger final : public GameObject
 {
 public:
@@ -66,7 +56,6 @@ public:
 
 private:
 	Bool Is_Player(const Shared<Collider>& targetCollider) const;
-	// Inside: the level's lights get this area's values every frame (Inspector edits apply at once).
 	void Enter_AreaLight();
 	void Leave_AreaLight();
 	void Request_NextLevel();
@@ -88,9 +77,9 @@ private:
 	int32 m_Communication{ -1 };
 	int32 m_CameraEvent{ -1 };
 
-	static inline const Vector4 PortalTint{ 1.8f, 1.5f, 1.f, 1.f };	// pale ivory gold, paler than the pod laser's; the bloom spreads it softly
+	static inline const Vector4 PortalTint{ 1.8f, 1.5f, 1.f, 1.f };
 	static inline const Vector2 PortalFrameSpan{ 0.63f, 0.69f };		// the frame line's span in the texture, u and v
-	static constexpr Float PortalFloorLift = 0.05f;	// m over the floor, clear of its depth (the pass tests, never writes)
+	static constexpr Float PortalFloorLift = 0.05f;
 	static constexpr Float PortalFloorProbe = 1.f;	// m below the box the floor is still looked for
 
 public:

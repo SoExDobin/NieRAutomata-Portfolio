@@ -28,7 +28,6 @@ Bool State2B_Hit::StateEnterInvoke()
 	uint32 animIndex = Helper::Random_Int(ETOI(Pl0000::PL0000_STATE::HIT1), ETOI(Pl0000::PL0000_STATE::HIT4));
 	m_Body.lock()->Set_Animation(animIndex, 0.1f, false);
 
-	// Drop the previous state's move direction; the hit clip's own root motion pushes the player.
 	Pl0000Movement::PL0000_MOVEMENT_DATA moveData{};
 	moveData.canRotation = false;
 	moveData.useRootMotionDir = true;

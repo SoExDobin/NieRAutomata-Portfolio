@@ -33,8 +33,6 @@ public:
 	HRESULT Render() override;
 
 public:
-	// One Pl0000 factory child draws the Pod's muzzle: the sigil (core.eff/028, 041/8) while the Pod shoots or fires the laser,
-	// and a flash (core.eff/034, 034/0) relit by every shot. WP3000Body keeps it on the muzzle every frame.
 	void Flash();
 	void Set_Muzzle(const Vector3& position, const Quaternion& facing, Bool sigilShown);
 

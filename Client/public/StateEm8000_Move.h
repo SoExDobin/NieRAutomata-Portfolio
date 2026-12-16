@@ -3,8 +3,6 @@
 
 NS_BEGIN(Client)
 
-// A hover step (em800f 0010-001b, EmInfo 後退/左移動/右移動): back off when the player is close, close in when far,
-// otherwise slide to one side, facing the player throughout. Start, a short loop (the clips carry the travel), end.
 class CLIENT_DLL StateEm8000_Move final : public StateEm8000
 {
 public:

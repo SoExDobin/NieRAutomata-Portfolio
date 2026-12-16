@@ -24,7 +24,6 @@ HRESULT FireFlashEffect::Initialize_Prototype()
 
 HRESULT FireFlashEffect::Initialize(void* arg)
 {
-	// No desc field is read, so the Editor's Spawn (arg nullptr) clones it like Pl0000's Add_Child does.
 	if (FAILED(ParticleEffect::Initialize(arg)))
 	{
 		LOG_ERROR(L"Failed to Initialize ParticleEffect");
@@ -98,7 +97,6 @@ HRESULT FireFlashEffect::Render()
 
 HRESULT FireFlashEffect::Render_Quad(uint32 frame, const Matrix& world, const Vector4& tint, Float fade)
 {
-	// Fire_Flash holds the sigil (0) and the flash (1); a missing-file fallback has a single frame.
 	frame = std::min(frame, m_Texture->Get_TextureNumSRVs() - 1);
 	if (FAILED(m_Shader->Bind_Matrix(WorldMatrix, &world)))
 		return E_FAIL;
@@ -125,7 +123,6 @@ HRESULT FireFlashEffect::Ready_Components()
 	if (nullptr == m_Shader)
 		return E_FAIL;
 
-	// One unit point at the origin; each quad's size, facing and place come from the world matrix.
 	VIBuffer_Particle_Point::VIBUFFER_INSTANCE_POINT_DESC instanceDesc{};
 	instanceDesc.numInstances = 1;
 	instanceDesc.isLoop = false;

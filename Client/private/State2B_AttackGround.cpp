@@ -131,7 +131,6 @@ void State2B_AttackGround::Update(Float timeDelta)
 		return;
 	}
 
-	// Each new swing turns toward the lock-on target (or the WASD input), as the air combo's do.
 	const uint32 orderedAnimIndex = m_LastOrderedAnimIndex;
 	Execute_Attack();
 	if (m_LastOrderedAnimIndex != orderedAnimIndex)
@@ -152,7 +151,6 @@ void State2B_AttackGround::Update(Float timeDelta)
 		return;
 	}
 
-	// The left button still held after the hold attack is the hold's own, so it does not keep the player in the clip.
 	const Bool holdClip = animIndex == ETOI(Pl0000::PL0000_STATE::LIGHT_GROUND_HOLD);
 	if ((!holdClip && (input->Is_MousePress(DIMB::LBUTTON) || input->Is_MouseHold(DIMB::LBUTTON, 0.2f))) ||
 		input->Is_MousePress(DIMB::RBUTTON) ||
@@ -288,7 +286,6 @@ void State2B_AttackGround::Execute_Attack()
 	if (tryLight)
 	{
 		m_ComboDelta = 0.f;
-		// A new click after the hold attack (its button let go) starts the light combo over from the first hit.
 		if (m_ComboStep == 7 && m_HoldReleased && actualAnimIndex == ETOI(Pl0000::PL0000_STATE::LIGHT_GROUND_HOLD))
 			m_ComboStep = 0;
 		switch (m_PrevComboType) {
@@ -302,8 +299,6 @@ void State2B_AttackGround::Execute_Attack()
 					pl0000Body->Set_Animation(m_LastOrderedAnimIndex, blendDuration, false);
 					lightWeapon->Set_Animation(ETOI(WP0070Body::WP0070_STATE::LIGHT_GROUND_HOLD), blendDuration, false);
 					pl0000->Draw_LightWeapon();
-					// Ends the light chain like the 7th hit. Step 0 would skip the progress gate above and the still-held
-					// button would restart LIGHT_GROUND1 on the next frame, cutting the hold attack off.
 					m_ComboStep = 7;
 					m_PrevComboType = COMBO_TYPE::LIGHT;
 					m_HoldReleased = false;
@@ -435,7 +430,6 @@ void State2B_AttackGround::Set_AnimationExitProgress()
 	m_CanComboProgress.emplace(ETOI(pl::LIGHT_GROUND6), 0.1f); m_CanExitProgress.emplace(ETOI(pl::LIGHT_GROUND6), 0.1f);
 	m_CanComboProgress.emplace(ETOI(pl::LIGHT_GROUND7), 0.5f); m_CanExitProgress.emplace(ETOI(pl::LIGHT_GROUND7), 0.4f);
 
-	// The hold attack's last hit ends at frame 60 of 331: the next attack or a move can follow from frame 66.
 	m_CanComboProgress.emplace(ETOI(pl::LIGHT_GROUND_HOLD), 0.2f); m_CanExitProgress.emplace(ETOI(pl::LIGHT_GROUND_HOLD), 0.2f);
 	m_CanComboProgress.emplace(ETOI(pl::LIGHT_GROUND_RUN), 0.25f); m_CanExitProgress.emplace(ETOI(pl::LIGHT_GROUND_RUN), 0.15f);
 

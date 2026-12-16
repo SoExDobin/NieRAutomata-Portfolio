@@ -7,11 +7,6 @@ NS_END
 
 NS_BEGIN(Client)
 
-/* Scene-placed directional light. The light shines along the Transform's look axis, so it is
-   aimed by rotating the object; Color and Ambient are reflected for the Inspector and the scene.
-   It also owns the level's screen grading (Exposure, Contrast, Saturation, Tint) and fog (FogColor, FogDistance,
-   FogOpacity, FogSunColor added toward the sun; distance 0 = no fog) and Bloom (0 = off): one light per level sets the level's look, and the renderer falls back to
-   neutral where a level has none. */
 class CLIENT_DLL DirectionalLight final : public GameObject
 {
 public:
@@ -59,12 +54,6 @@ public:
 	Float Get_Bloom() const { return m_Bloom; }
 	void Set_Bloom(Float bloom) { m_Bloom = bloom; }
 
-	/* An area such as the sewer swaps in its own light while the player is inside (AreaTrigger).
-	   The authored values stay as saved; the light blends toward the area values in play. The area
-	   exposure darkens the whole screen, sky included, which the light alone cannot reach; the area fog opacity
-	   replaces the level's (0 inside a building). Touching areas (the manhole shaft over the sewer) count, so leaving
-	   one while still inside the other keeps the area light. The values are set again every frame while inside, so
-	   Inspector edits show at once. */
 	void Enter_AreaLight() { ++m_AreaCount; }
 	void Set_AreaLight(const Color& color, const Color& ambient, Float exposure, Float fogOpacity);
 	void Clear_AreaLight() { m_AreaCount = m_AreaCount > 0 ? m_AreaCount - 1 : 0; }

@@ -40,7 +40,6 @@ private:
 	Float m_OriginalFov{ 0.f };
 	EVADE_PHASE m_EvadePhase{ EVADE_PHASE::ENTER };
 
-	// The texture flashes first, then streaks and four textured body echoes spread along the player's axes.
 	Weak<Pl0000EvadeGhost> m_EvadeStreaks;
 	vector<Weak<Pl0000EvadeGhost>> m_EvadeGhosts;
 	Float m_GhostDelay{ 0.f };
@@ -48,10 +47,8 @@ private:
 	Bool m_CrossSpawned{ false };
 	Bool m_PerfectEvade{ false };
 	const Vector4 n_GhostColor{ 1.f, 1.f, 1.f, 0.34f };
-	// The perfect dodge's invincibility afterwards; bullets still hit through it (Pl0000::TakeDamage).
 	static constexpr Float PerfectEvadeInvincibleTime = 1.5f;
 
-	// From State2B_Jump the dash is a short level burst with gravity off, then the jump takes the fall back.
 	Bool m_InAir{ false };
 	Vector3 m_AirDashDirection{};
 	Float m_AirDashRemaining{};
