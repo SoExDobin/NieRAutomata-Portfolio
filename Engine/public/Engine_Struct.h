@@ -37,7 +37,7 @@ namespace Engine
 		Vector4 specular = {};
 
 		/* SPOT: half angles (radians) of the cone around direction; full light inside innerCone, none past outerCone.
-		   beam scatters the light toward the eye along the cone (1/m, 0 = no visible beam), drawn while volumetric is on. */
+		   beam: the cone's air scattering (1/m, 0 = no visible beam), drawn in the froxel volume while volumetric is on. */
 		float innerCone = {};
 		float outerCone = {};
 		float beam = {};

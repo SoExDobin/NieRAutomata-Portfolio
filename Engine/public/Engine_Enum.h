@@ -16,10 +16,20 @@ enum class LIGHT { DIRECTIONAL, POINT, SPOT, END };
 enum class EVENT_TYPE { ONCE, PERMANENT };
 enum class COLLIDER_TYPE { SPHERE, AABB, OBB, END };
 enum class NOTIFY_TYPE { POINT, RANGE };
-enum class DEFERRED { DEBUG, DIRECTIONAL, POINT, COMBINED, SSAO, SSAO_BLUR, SHADOW_DEBUG, DEPTH_REDUCE, SPOT, END};
+// DeferredShader pass order. *_DEBUG passes draw the Ctrl+F1 tiles (RenderTargetDebugTiles).
+enum class DEFERRED { DEBUG, DIRECTIONAL, POINT, COMBINED, SSAO, SSAO_BLUR, SHADOW_DEBUG, DEPTH_REDUCE, SPOT,
+	CASCADE0_DEBUG, CASCADE1_DEBUG, DIFF_DEBUG, FROXEL_DEBUG,
+	CHANNEL_DEBUG, DEPTH_DEBUG, FROXEL_VOLUME_DEBUG,
+	ENVIRONMENT_CAPTURE_DEBUG, ENVIRONMENT_PREFILTER_DEBUG, ENVIRONMENT_IRRADIANCE_DEBUG, ENVIRONMENT_BRDF_DEBUG,
+	FURNACE_DEBUG, END };
 // PostProcessShader pass order: screen passes after the deferred composite.
-enum class POSTPROCESS { VOLUMETRIC, VOLUMETRIC_BLUR, GRADE, BLOOM_H, BLOOM_V, END };
-enum class ConstantBuffer { Material, Camera, Object, Light, Screen, Skeletal, Shadow, PostProcess, END };
+// FROXEL_INJECT and FROXEL_INTEGRATE are compute passes; FROXEL_RESOLVE and VOLUMETRIC_REFERENCE are Debug checks.
+enum class POSTPROCESS { FROXEL_INJECT, FROXEL_INTEGRATE, GRADE, FROXEL_RESOLVE, VOLUMETRIC_REFERENCE, END };
+// BloomShader pass order: the horizontal then vertical blur of the bloom prefilter.
+enum class BLOOM { HORIZONTAL, VERTICAL, END };
+// EnvironmentShader compute pass order: the image-based lighting textures (Renderer::Filter_Environment).
+enum class ENVIRONMENT { BRDF_LUT, PREFILTER, IRRADIANCE, END };
+enum class ConstantBuffer { Material, Camera, Object, Light, Screen, Skeletal, Shadow, PostProcess, Environment, Beam, END };
 //enum class COLLISION_STATE { ENTER, STAY, EXIT, END };
 
 enum class SOUNDCHANNEL

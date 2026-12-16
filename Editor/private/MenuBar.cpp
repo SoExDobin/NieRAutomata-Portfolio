@@ -50,6 +50,7 @@ namespace
 		{ DIK_F7, true, "Ctrl+F7", "Color Grade", []() -> Bool { return GAME_INSTANCE->Get_ColorGrade(); }, [] { GAME_INSTANCE->Toggle_ColorGrade(); } },
 		// F12는 디버거가 붙으면 Windows가 중단점 키로 가로채므로 쓰지 않는다.
 		{ DIK_F8, true, "Ctrl+F8", "Cascade Colors", []() -> Bool { return GAME_INSTANCE->Get_CascadeDebug(); }, [] { GAME_INSTANCE->Toggle_CascadeDebug(); } },
+		{ DIK_F9, true, "Ctrl+F9", "Image-Based Light", []() -> Bool { return GAME_INSTANCE->Get_IBL(); }, [] { GAME_INSTANCE->Toggle_IBL(); } },
 	};
 	// First optimization entry (F4); the Debug menu puts a separator before it when F2~F3 exist and before the first Ctrl entry.
 #ifdef _DEBUG
@@ -656,7 +657,7 @@ void MenuBar::Render_Debug()
         if (ImGui::BeginMenu("Volumetric Tuning"))
         {
             Vector3 params = GAME_INSTANCE->Get_VolumetricParams();
-            Bool changed = ImGui::SliderFloat("Intensity", &params.x, 0.f, 2.f, "%.2f");
+            Bool changed = ImGui::SliderFloat("Intensity", &params.x, 0.f, 8.f, "%.2f");
             changed |= ImGui::SliderFloat("Density (1/m)", &params.y, 0.f, 0.05f, "%.4f");
             changed |= ImGui::SliderFloat("Distance (m)", &params.z, 10.f, 300.f, "%.0f");
             if (ImGui::Button("Reset"))

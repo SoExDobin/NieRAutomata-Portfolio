@@ -1,4 +1,5 @@
 #include "EngineShaderDefine.hlsli"
+#include "EngineShaderCommon.hlsli"   // Node_SrgbToLinear
 
 float4x4 g_WorldMatrix;
 float4x4 g_ViewMatrix;
@@ -19,7 +20,9 @@ VS_OUT VS_Main(VS_IN input)
 
 float4 PS_Main(VS_OUT input) : SV_TARGET0
 {
-    return g_Texture.Sample(LinearWrapSampler, input.texcoord);
+    // The sky image is sRGB colour (Skybox_* stay UNORM like every tag texture); the scene is linear HDR.
+    const float4 color = g_Texture.Sample(LinearWrapSampler, input.texcoord);
+    return float4(Node_SrgbToLinear(color.rgb), color.a);
 }
 
 technique11 DefaultTechnique

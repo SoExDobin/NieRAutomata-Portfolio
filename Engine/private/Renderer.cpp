@@ -25,11 +25,18 @@ void Renderer::Draw() {
 }
 
 void Renderer::Draw_NoClearing(uint32 screenIndex) {
-	// 가림 판정은 이 View가 전에 그린 깊이로 한다. 그림자 패스는 판정하지 않으므로 순서는 상관없다.
-	m_OcclusionView = &m_OcclusionViews[screenIndex];
-	Read_OcclusionDepth(*m_OcclusionView);
+	/* 프로브 면(Begin_EnvironmentFace)은 가림 깊이와 그림자를 새로 그리지 않는다. 그림자는 앞 View의 정적 그림자만 쓰고
+	   (Bind_Shadow가 캐스케이드 분할을 0으로 둔다), 가림 판정 없이 프러스텀만 본다. */
+	if (m_EnvironmentPass)
+		m_OcclusionView = nullptr;
+	else
+	{
+		// 가림 판정은 이 View가 전에 그린 깊이로 한다. 그림자 패스는 판정하지 않으므로 순서는 상관없다.
+		m_OcclusionView = &m_OcclusionViews[screenIndex];
+		Read_OcclusionDepth(*m_OcclusionView);
 
-	Render_Shadows();
+		Render_Shadows();
+	}
 
 	UINT count = 1;
 	D3D11_VIEWPORT viewport{};
@@ -39,11 +46,29 @@ void Renderer::Draw_NoClearing(uint32 screenIndex) {
 	ScreenCB screenBuffer{};
 	screenBuffer.projMatrix = Matrix::CreateOrthographic(viewport.Width, viewport.Height, 0.f, 1.f);
 	screenBuffer.texel = Vector4{ 1.f / viewport.Width, 1.f / viewport.Height, viewport.Width, viewport.Height };
-	screenBuffer.ssao = Vector4{ m_SSAOParams.x, m_SSAOParams.y, m_SSAOParams.z, m_SSAO ? 1.f : 0.f };
-	if (FAILED(m_Shader->Bind_CBufferData(screenBuffer)) || FAILED(m_PostShader->Bind_CBufferData(screenBuffer)))
+	screenBuffer.ssao = Vector4{ m_SSAOParams.x, m_SSAOParams.y, m_SSAOParams.z, m_SSAO && !m_EnvironmentPass ? 1.f : 0.f };
+	if (FAILED(m_Shader->Bind_CBufferData(screenBuffer)) || FAILED(m_PostShader->Bind_CBufferData(screenBuffer)) ||
+		FAILED(m_BloomShader->Bind_CBufferData(screenBuffer)))
 		return;
-	// 볼류메트릭은 활성 방향광(LightCB)의 색·방향으로 산란시킨다. 방향광이 없는 레벨(타이틀·로딩)은 끈다.
-	m_VolumetricReady = m_Volumetric && GAME_INSTANCE->Find_ActiveLight(LIGHT::DIRECTIONAL);
+	/* 볼류메트릭은 활성 방향광(LightCB)의 색·방향과, 빔이 있는 켜진 스팟(BeamCB)을 공기 중에 산란시킨다.
+	   둘 다 없는 레벨(타이틀·로딩)은 끈다. 방향광이 없으면 LightCB가 0이라 해 산란과 헤이즈 색은 0이다. */
+	BeamCB beamBuffer{};
+	const LIGHT_DESC* beams[VOLUMETRIC_BEAM_MAX]{};
+	const uint32 beamCount = GAME_INSTANCE->Collect_Beams(beams, VOLUMETRIC_BEAM_MAX);
+	beamBuffer.count = Vector4{ static_cast<Float>(beamCount), 0.f, 0.f, 0.f };
+	for (uint32 i = 0; i < beamCount; ++i)
+	{
+		const LIGHT_DESC& beam = *beams[i];
+		Vector3 direction{ beam.direction.x, beam.direction.y, beam.direction.z };
+		direction.Normalize();
+		beamBuffer.position[i] = Vector4{ beam.position.x, beam.position.y, beam.position.z, beam.range };
+		beamBuffer.direction[i] = Vector4{ direction.x, direction.y, direction.z, cosf(beam.outerCone) };
+		const Vector4 beamColor = Srgb_ToLinear(beam.diffuse);
+		beamBuffer.color[i] = Vector4{ beamColor.x * beam.beam, beamColor.y * beam.beam, beamColor.z * beam.beam,
+			cosf(beam.innerCone) };
+	}
+	m_VolumetricReady = m_Volumetric && !m_EnvironmentPass &&
+		(GAME_INSTANCE->Find_ActiveLight(LIGHT::DIRECTIONAL) || beamCount > 0);
 	// Ctrl+F5~F7로 끈 항목은 레벨 값을 중립으로 둔다. 레벨이 매 프레임 다시 넣고 프레임 끝에 어차피 중립으로 돌아간다.
 	if (!m_FogOn)
 		m_FogOpacity = 0.f;
@@ -55,41 +80,56 @@ void Renderer::Draw_NoClearing(uint32 screenIndex) {
 		m_ColorTint = Color{ 1.f, 1.f, 1.f, 1.f };
 	}
 	PostProcessCB postBuffer{};
-	postBuffer.grade = Vector4{ m_ColorGrade.x, m_ColorGrade.y, m_ColorGrade.z, m_Bloom };
+	// Exposure scales linear HDR now; levels tuned it on gamma values, so x^2.2 keeps their brightness. Contrast,
+	// saturation and tint act after the sRGB encode (display space), as tuned.
+	postBuffer.grade = Vector4{ powf((std::max)(m_ColorGrade.x, 0.f), 2.2f), m_ColorGrade.y, m_ColorGrade.z, m_Bloom };
 	postBuffer.tint = Vector4{ m_ColorTint.x, m_ColorTint.y, m_ColorTint.z, 1.f };
 	postBuffer.volumetric = Vector4{ m_VolumetricParams.x, m_VolumetricParams.y, m_VolumetricParams.z, m_VolumetricReady ? 1.f : 0.f };
-	postBuffer.volumetricPhase = Vector4{ VOLUMETRIC_ANISOTROPY, 0.f, 0.f, 0.f };
+	postBuffer.volumetricPhase = Vector4{ VOLUMETRIC_ANISOTROPY, FROXEL_NEAR, VOLUMETRIC_NOISE, VOLUMETRIC_NOISE_SCALE };
+	// Fog colours stay sRGB: Node_ApplyFog decodes the fog colour plus the sun glow once, after adding them.
 	postBuffer.fog = Vector4{ m_FogColor.x, m_FogColor.y, m_FogColor.z, m_FogDistance > 0.f ? m_FogOpacity : 0.f };
 	postBuffer.fogParams = Vector4{ (std::max)(m_FogDistance, 1e-3f), m_FogSunColor.x, m_FogSunColor.y, m_FogSunColor.z };
 	// 그룹은 View를 그리기 전에 다 모여 있으므로, 발광을 그릴지 여기서 안다.
 	m_GlowReady = !m_RenderGroup[ETOI(RENDERGROUP::EMISSIVE)].empty();
 	m_Glitch = Get_GlitchStrength(GAME_INSTANCE->Get_TotalTime() - m_GlitchStart);
 	postBuffer.glow = Vector4{ m_GlowReady ? 1.f : 0.f, GLOW_BLOOM, m_Glitch, m_GlitchBands ? m_Glitch : 0.f };
-	if (FAILED(m_PostShader->Bind_CBufferData(postBuffer)))
+	if (FAILED(m_PostShader->Bind_CBufferData(postBuffer)) || FAILED(m_BloomShader->Bind_CBufferData(postBuffer)) ||
+		FAILED(m_PostShader->Bind_CBufferData(beamBuffer)))
 		return;
+	// 화면은 RT_HDR(HDR)에 그리고 Render_Grade가 톤맵 한 번으로 View 타깃에 옮긴다. 프로브 면은 그대로 HDR 큐브에 그린다.
+	m_SceneTargetOpen = !m_EnvironmentPass && SUCCEEDED(GAME_INSTANCE->Begin_SceneRenderTarget(RT_HDR));
 	Render_Group(ETOI(RENDERGROUP::PRIORITY));
 
-	Render_Group(ETOI(RENDERGROUP::NONLIGHT));
+	/* 프로브는 하늘과 정적 월드(STATIC·DECAL)만 담는다. 움직이는 메시(NONBLEND: 플레이어·적·무기)는 프로브 바로 옆에
+	   있어 큐브 한쪽을 크게 가리고, 그것이 반사·환경광으로 돌아와 자기 자신을 비춘다. */
+	if (!m_EnvironmentPass)
+		Render_Group(ETOI(RENDERGROUP::NONLIGHT));
 
 	// G-buffer: Begin_MultiRenderTarget clears the targets, so STATIC and NONBLEND share one open.
 	if (SUCCEEDED(GAME_INSTANCE->Begin_MultiRenderTarget(MRT_GameObject)))
 	{
 		Render_Group(ETOI(RENDERGROUP::STATIC));
-		Render_Group(ETOI(RENDERGROUP::NONBLEND));
+		if (!m_EnvironmentPass)
+			Render_Group(ETOI(RENDERGROUP::NONBLEND));
 		// 데칼은 모든 불투명 메시 뒤에 같은 G-buffer로 섞는다(다른 타일의 바닥이 나중에 덮어쓰지 않게).
 		Render_Group(ETOI(RENDERGROUP::DECAL));
 		GAME_INSTANCE->End_MultiRenderTarget();
-		if (m_Occlusion)
+		if (m_Occlusion && m_OcclusionView)
 			Capture_OcclusionDepth(*m_OcclusionView, viewport);
 	}
 
-	Render_SSAO();
+	if (!m_EnvironmentPass)
+		Render_SSAO();
 
 	Render_Volumetric();
 
 	Render_Lights();
 
 	Render_Deferred();
+
+	// 프로브 면은 조명을 합성한 HDR까지만 담는다(반투명·발광·화면 보정·UI는 화면의 것이다).
+	if (m_EnvironmentPass)
+		return;
 
 	Render_Group(ETOI(RENDERGROUP::BLEND));
 	// Distortion samples the finished screen through offsets, so it reads a copy taken here; no copy when nothing distorts.
@@ -141,6 +181,7 @@ HRESULT Renderer::Clear_RenderGroup()
     m_CascadeMs.fill(0.f);
     m_LastShadowBakes = m_ShadowBakes;
     m_ShadowBakes = 0;
+    m_CompareTarget = nullptr;
 #endif
 
     m_LayerMask = ETOI(LAYER::ALL_LAYER);
@@ -148,6 +189,7 @@ HRESULT Renderer::Clear_RenderGroup()
     m_ColorTint = Color{ 1.f, 1.f, 1.f, 1.f };
     m_FogOpacity = 0.f;
     m_Bloom = 0.f;
+    m_EnvironmentFrameDone = false;
 
     for (auto& group : m_RenderGroup)
         group.clear();
@@ -170,7 +212,7 @@ HRESULT Renderer::Initialize(void *arg) {
 
 	m_Context->RSGetViewports(&numViewports, &viewportDesc);
 	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_DIFFUSE, viewportDesc.Width, viewportDesc.Height,
-		DXGI_FORMAT_R8G8B8A8_UNORM, Vector4::Zero)))
+		DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, Vector4::Zero)))
 	return E_FAIL;
 	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_NORMAL, viewportDesc.Width, viewportDesc.Height,
 		DXGI_FORMAT_R16G16B16A16_UNORM, Vector4::Zero)))
@@ -196,13 +238,6 @@ HRESULT Renderer::Initialize(void *arg) {
 	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_AO, viewportDesc.Width, viewportDesc.Height,
 		DXGI_FORMAT_R8_UNORM, Vector4::One)))
 		return E_FAIL;
-	// 볼류메트릭 산란량(해 색에 곱할 값). 1을 넘을 수 있어 float이다.
-	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_VOLUMETRIC_RAW, viewportDesc.Width, viewportDesc.Height,
-		DXGI_FORMAT_R16_FLOAT, Vector4::Zero)))
-		return E_FAIL;
-	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_VOLUMETRIC, viewportDesc.Width, viewportDesc.Height,
-		DXGI_FORMAT_R16_FLOAT, Vector4::Zero)))
-		return E_FAIL;
 	// 블룸은 보정 전 화면의 밝은 부분에 발광(RT_EMISSIVE, 1을 넘는다)을 더해 흐린 것이라 float이다.
 	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_BLOOM_H, viewportDesc.Width, viewportDesc.Height,
 		DXGI_FORMAT_R11G11B10_FLOAT, Vector4::Zero)))
@@ -214,10 +249,23 @@ HRESULT Renderer::Initialize(void *arg) {
 	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_EMISSIVE, viewportDesc.Width, viewportDesc.Height,
 		DXGI_FORMAT_R11G11B10_FLOAT, Vector4::Zero)))
 		return E_FAIL;
-	// Same format as the back buffer and the editor view textures, so the screen can be copied into it.
-	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_SCENE, viewportDesc.Width, viewportDesc.Height,
-		DXGI_FORMAT_R8G8B8A8_UNORM, Vector4::Zero)))
+	// RT_HDR: the HDR scene until Render_Grade. RT_SCENE: its copy for DISTORTION (same format, so CopyResource works).
+	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_HDR, viewportDesc.Width, viewportDesc.Height,
+		DXGI_FORMAT_R16G16B16A16_FLOAT, Vector4::Zero)))
 		return E_FAIL;
+	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_SCENE, viewportDesc.Width, viewportDesc.Height,
+		DXGI_FORMAT_R16G16B16A16_FLOAT, Vector4::Zero)))
+		return E_FAIL;
+#ifdef _DEBUG
+	// Ctrl+F1: 화면 보정이 더하는 프록셀 산란광(해와 스팟 빔, 조명 단위 rgb, 1을 넘을 수 있다)을 픽셀마다 풀어 둔다.
+	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_VOLUMETRIC, viewportDesc.Width, viewportDesc.Height,
+		DXGI_FORMAT_R16G16B16A16_FLOAT, Vector4::Zero)))
+		return E_FAIL;
+	// Ctrl+F1 같은 프레임 비교의 참조. 어느 패스의 결과든 담도록 RGBA16F로 둔다.
+	if (FAILED(GAME_INSTANCE->Add_RenderTarget(RT_COMPARE, viewportDesc.Width, viewportDesc.Height,
+		DXGI_FORMAT_R16G16B16A16_FLOAT, Vector4::Zero)))
+		return E_FAIL;
+#endif
 
 	// The order is the SV_TARGET order of PS_GBUFFER_OUT and PS_LIGHT_OUT.
 	if (FAILED(GAME_INSTANCE->Add_MultiRenderTarget(MRT_GameObject, RT_DIFFUSE)))
@@ -238,16 +286,41 @@ HRESULT Renderer::Initialize(void *arg) {
 		return E_FAIL;
 	if (FAILED(GAME_INSTANCE->Add_MultiRenderTarget(MRT_SSAO_BLUR, RT_AO)))
 		return E_FAIL;
-	if (FAILED(GAME_INSTANCE->Add_MultiRenderTarget(MRT_VOLUMETRIC, RT_VOLUMETRIC_RAW)))
-		return E_FAIL;
-	if (FAILED(GAME_INSTANCE->Add_MultiRenderTarget(MRT_VOLUMETRIC_BLUR, RT_VOLUMETRIC)))
-		return E_FAIL;
 	if (FAILED(GAME_INSTANCE->Add_MultiRenderTarget(MRT_BLOOM_H, RT_BLOOM_H)))
 		return E_FAIL;
 	if (FAILED(GAME_INSTANCE->Add_MultiRenderTarget(MRT_BLOOM, RT_BLOOM)))
 		return E_FAIL;
 	if (FAILED(GAME_INSTANCE->Add_MultiRenderTarget(MRT_EMISSIVE, RT_EMISSIVE)))
 		return E_FAIL;
+#ifdef _DEBUG
+	if (FAILED(GAME_INSTANCE->Add_MultiRenderTarget(MRT_VOLUMETRIC, RT_VOLUMETRIC)))
+		return E_FAIL;
+	if (FAILED(GAME_INSTANCE->Add_MultiRenderTarget(MRT_COMPARE, RT_COMPARE)))
+		return E_FAIL;
+#endif
+
+	/* 볼류메트릭 프록셀 볼륨 둘. 화면 해상도와 무관한 고정 크기라 RenderTargetManager 밖에 두고, 컴퓨트 패스가 UAV로
+	   쓰고 다음 패스가 SRV로 읽는다. */
+	D3D11_TEXTURE3D_DESC froxelDesc{};
+	froxelDesc.Width = FROXEL_GRID_X;
+	froxelDesc.Height = FROXEL_GRID_Y;
+	froxelDesc.Depth = FROXEL_GRID_Z;
+	froxelDesc.MipLevels = 1;
+	froxelDesc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;	// rgb 산란광, a 소멸(inject) 또는 투과율(적분)
+	froxelDesc.Usage = D3D11_USAGE_DEFAULT;
+	froxelDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+	const auto createFroxelVolume = [&](ComPtr<ID3D11ShaderResourceView>& srv, ComPtr<ID3D11UnorderedAccessView>& uav)
+	{
+		ComPtr<ID3D11Texture3D> froxelTexture{};
+		return SUCCEEDED(m_Device->CreateTexture3D(&froxelDesc, nullptr, froxelTexture.GetAddressOf())) &&
+			SUCCEEDED(m_Device->CreateShaderResourceView(froxelTexture.Get(), nullptr, srv.GetAddressOf())) &&
+			SUCCEEDED(m_Device->CreateUnorderedAccessView(froxelTexture.Get(), nullptr, uav.GetAddressOf()));
+	};
+	if (!createFroxelVolume(m_FroxelInjectSRV, m_FroxelInjectUAV) || !createFroxelVolume(m_FroxelVolumeSRV, m_FroxelVolumeUAV))
+	{
+		LOG_ERROR(L"Failed to Initialize Renderer: froxel volume could not be created");
+		return E_FAIL;
+	}
 
 	/* Cascaded shadow map. Depth-only and fixed-size, so it stays out of RenderTargetManager (colour
 	   targets resized per view): the passes write a slice through its DSV, the light pass reads the array. */
@@ -318,6 +391,7 @@ HRESULT Renderer::Initialize(void *arg) {
 	m_Buffer = VIBuffer_Rect::Create(m_Device, m_Context);
 	m_Shader = Shader::Create(m_Device, m_Context, L"shaders/DeferredShader.hlsl", VTXTEX::Elements, VTXTEX::numElements);
 	m_PostShader = Shader::Create(m_Device, m_Context, L"shaders/PostProcessShader.hlsl", VTXTEX::Elements, VTXTEX::numElements);
+	m_BloomShader = Shader::Create(m_Device, m_Context, L"shaders/BloomShader.hlsl", VTXTEX::Elements, VTXTEX::numElements);
 
 	/* Every frame goes through Render_Lights, which dereferences both of these. Leaving them
 	   null here turns a load failure into an access violation deep in Shader::Bind_Matrix. */
@@ -337,6 +411,125 @@ HRESULT Renderer::Initialize(void *arg) {
 		LOG_ERROR(L"Failed to Initialize Renderer: 'shaders/PostProcessShader.hlsl' could not be loaded");
 		return E_FAIL;
 	}
+	if (nullptr == m_BloomShader)
+	{
+		LOG_ERROR(L"Failed to Initialize Renderer: 'shaders/BloomShader.hlsl' could not be loaded");
+		return E_FAIL;
+	}
+	// ResourceManager가 읽어 들인 셰이더가 아니라서 엔진 노이즈 텍스처를 여기서 한 번 묶는다.
+	if (FAILED(GAME_INSTANCE->Bind_NoiseTextures(m_Shader)) || FAILED(GAME_INSTANCE->Bind_NoiseTextures(m_PostShader)) ||
+		FAILED(GAME_INSTANCE->Bind_NoiseTextures(m_BloomShader)))
+	{
+		LOG_ERROR(L"Failed to Initialize Renderer: engine noise textures could not be bound");
+		return E_FAIL;
+	}
+
+	/* 환경 프로브(IBL). 캡처 큐브는 면마다 RTV로 그리고 GenerateMips로 mip을 채운다. 거른 텍스처는 EnvironmentShader가
+	   UAV로 쓰고 조명 셰이더가 큐브 SRV로 읽는다. View 크기와 상관없는 고정 크기라 RenderTargetManager 밖에 둔다. */
+	m_EnvironmentShader = Shader::Create(m_Device, m_Context, L"shaders/EnvironmentShader.hlsl", VTXTEX::Elements, VTXTEX::numElements);
+	if (nullptr == m_EnvironmentShader)
+	{
+		LOG_ERROR(L"Failed to Initialize Renderer: 'shaders/EnvironmentShader.hlsl' could not be loaded");
+		return E_FAIL;
+	}
+	const auto createCube = [&](uint32 size, uint32 mipLevels, UINT bindFlags, UINT miscFlags, ComPtr<ID3D11Texture2D>& texture,
+		ComPtr<ID3D11ShaderResourceView>& srv)
+	{
+		D3D11_TEXTURE2D_DESC desc{};
+		desc.Width = size;
+		desc.Height = size;
+		desc.MipLevels = mipLevels;
+		desc.ArraySize = 6;
+		desc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+		desc.SampleDesc.Count = 1;
+		desc.Usage = D3D11_USAGE_DEFAULT;
+		desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | bindFlags;
+		desc.MiscFlags = D3D11_RESOURCE_MISC_TEXTURECUBE | miscFlags;
+		if (FAILED(m_Device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf())))
+			return false;
+		texture->GetDesc(&desc);
+		D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc{};
+		srvDesc.Format = desc.Format;
+		srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURECUBE;
+		srvDesc.TextureCube.MipLevels = desc.MipLevels;
+		return SUCCEEDED(m_Device->CreateShaderResourceView(texture.Get(), &srvDesc, srv.GetAddressOf()));
+	};
+	const auto createCubeUAV = [&](const ComPtr<ID3D11Texture2D>& texture, uint32 mip, ComPtr<ID3D11UnorderedAccessView>& uav)
+	{
+		D3D11_UNORDERED_ACCESS_VIEW_DESC uavDesc{};
+		uavDesc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+		uavDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+		uavDesc.Texture2DArray.MipSlice = mip;
+		uavDesc.Texture2DArray.ArraySize = 6;
+		return SUCCEEDED(m_Device->CreateUnorderedAccessView(texture.Get(), &uavDesc, uav.GetAddressOf()));
+	};
+	ComPtr<ID3D11Texture2D> captureTexture{}, prefilterTexture{}, irradianceTexture{};
+	Bool environmentCreated = createCube(ENVIRONMENT_CAPTURE_SIZE, 0, D3D11_BIND_RENDER_TARGET, D3D11_RESOURCE_MISC_GENERATE_MIPS,
+		captureTexture, m_EnvironmentCaptureSRV) &&
+		createCube(ENVIRONMENT_CAPTURE_SIZE, ENVIRONMENT_MIP_COUNT, D3D11_BIND_UNORDERED_ACCESS, 0, prefilterTexture, m_PrefilterSRV) &&
+		createCube(IRRADIANCE_SIZE, 1, D3D11_BIND_UNORDERED_ACCESS, 0, irradianceTexture, m_IrradianceSRV) &&
+		createCubeUAV(irradianceTexture, 0, m_IrradianceUAV);
+	for (uint32 face = 0; environmentCreated && face < 6; ++face)
+	{
+		D3D11_RENDER_TARGET_VIEW_DESC rtvDesc{};
+		rtvDesc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+		rtvDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
+		rtvDesc.Texture2DArray.FirstArraySlice = face;
+		rtvDesc.Texture2DArray.ArraySize = 1;
+		environmentCreated = SUCCEEDED(m_Device->CreateRenderTargetView(captureTexture.Get(), &rtvDesc,
+			m_EnvironmentCaptureRTVs[face].GetAddressOf()));
+	}
+	for (uint32 mip = 0; environmentCreated && mip < ENVIRONMENT_MIP_COUNT; ++mip)
+		environmentCreated = createCubeUAV(prefilterTexture, mip, m_PrefilterUAVs[mip]);
+	if (environmentCreated)
+	{
+		D3D11_TEXTURE2D_DESC depthDesc{};
+		depthDesc.Width = ENVIRONMENT_CAPTURE_SIZE;
+		depthDesc.Height = ENVIRONMENT_CAPTURE_SIZE;
+		depthDesc.MipLevels = 1;
+		depthDesc.ArraySize = 1;
+		depthDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+		depthDesc.SampleDesc.Count = 1;
+		depthDesc.Usage = D3D11_USAGE_DEFAULT;
+		depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+		ComPtr<ID3D11Texture2D> depthTexture{};
+		environmentCreated = SUCCEEDED(m_Device->CreateTexture2D(&depthDesc, nullptr, depthTexture.GetAddressOf())) &&
+			SUCCEEDED(m_Device->CreateDepthStencilView(depthTexture.Get(), nullptr, m_EnvironmentDSV.GetAddressOf()));
+	}
+	// split-sum BRDF LUT는 장면과 상관없어 여기서 한 번 만든다.
+	ComPtr<ID3D11UnorderedAccessView> brdfUAV{};
+	if (environmentCreated)
+	{
+		D3D11_TEXTURE2D_DESC lutDesc{};
+		lutDesc.Width = BRDF_LUT_SIZE;
+		lutDesc.Height = BRDF_LUT_SIZE;
+		lutDesc.MipLevels = 1;
+		lutDesc.ArraySize = 1;
+		lutDesc.Format = DXGI_FORMAT_R16G16_FLOAT;
+		lutDesc.SampleDesc.Count = 1;
+		lutDesc.Usage = D3D11_USAGE_DEFAULT;
+		lutDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+		ComPtr<ID3D11Texture2D> lutTexture{};
+		environmentCreated = SUCCEEDED(m_Device->CreateTexture2D(&lutDesc, nullptr, lutTexture.GetAddressOf())) &&
+			SUCCEEDED(m_Device->CreateShaderResourceView(lutTexture.Get(), nullptr, m_BRDFSRV.GetAddressOf())) &&
+			SUCCEEDED(m_Device->CreateUnorderedAccessView(lutTexture.Get(), nullptr, brdfUAV.GetAddressOf()));
+	}
+	if (!environmentCreated)
+	{
+		LOG_ERROR(L"Failed to Initialize Renderer: environment probe textures could not be created");
+		return E_FAIL;
+	}
+	if (FAILED(m_EnvironmentShader->Bind_UAV(BRDFOutput, brdfUAV)) ||
+		FAILED(m_EnvironmentShader->Begin(ETOI(ENVIRONMENT::BRDF_LUT))))
+	{
+		LOG_ERROR(L"Failed to Initialize Renderer: BRDF LUT pass could not be started");
+		return E_FAIL;
+	}
+	const UINT lutGroups = (BRDF_LUT_SIZE + ENVIRONMENT_THREAD_GROUP - 1) / ENVIRONMENT_THREAD_GROUP;
+	m_Context->Dispatch(lutGroups, lutGroups, 1);
+	ID3D11UnorderedAccessView* const nullUAV = nullptr;
+	m_Context->CSSetUnorderedAccessViews(0, 1, &nullUAV, nullptr);
+	m_EnvironmentShader->Bind_UAV(BRDFOutput, nullptr);
 
 	return S_OK;
 }
@@ -593,23 +786,51 @@ void Renderer::Render_Volumetric() const
 	if (FAILED(m_Buffer->Bind_Resources()))
 		return;
 
-	// 1) 시선마다 산란량 (픽셀마다 시작점을 흔들어 계단 무늬 대신 노이즈를 낸다)
+	/* 두 볼륨은 지난 프레임의 화면 보정·디버그 타일에서 SRV로 묶여 있을 수 있다. UAV로 묶기 전에 픽셀·컴퓨트 단계의
+	   SRV를 비워 같은 자원이 읽기·쓰기에 함께 묶이지 않게 한다(다음 패스의 Begin이 필요한 것을 다시 묶는다). */
+	ID3D11ShaderResourceView* const nullSRVs[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT]{};
+	ID3D11UnorderedAccessView* const nullUAV = nullptr;
+	m_Context->PSSetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullSRVs);
+	m_Context->CSSetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullSRVs);
+	const UINT groupsX = (FROXEL_GRID_X + FROXEL_THREAD_GROUP - 1) / FROXEL_THREAD_GROUP;
+	const UINT groupsY = (FROXEL_GRID_Y + FROXEL_THREAD_GROUP - 1) / FROXEL_THREAD_GROUP;
+
+	// 1) 프록셀마다 소멸(공기 밀도)과, 그림자 진 해와 스팟 빔이 눈 쪽으로 산란시키는 빛
+	if (FAILED(m_PostShader->Bind_UAV(FroxelOutput, m_FroxelInjectUAV)) ||
+		FAILED(m_PostShader->Begin(ETOI(POSTPROCESS::FROXEL_INJECT))))
+		return;
+	m_Context->Dispatch(groupsX, groupsY, FROXEL_GRID_Z);
+	m_Context->CSSetUnorderedAccessViews(0, 1, &nullUAV, nullptr);
+
+	// 2) 화면 칸마다 앞에서부터 쌓은 산란과 투과율
+	if (FAILED(m_PostShader->Bind_SRV(FroxelInput, m_FroxelInjectSRV)) ||
+		FAILED(m_PostShader->Bind_UAV(FroxelOutput, m_FroxelVolumeUAV)) ||
+		FAILED(m_PostShader->Begin(ETOI(POSTPROCESS::FROXEL_INTEGRATE))))
+		return;
+	m_Context->Dispatch(groupsX, groupsY, 1);
+	m_Context->CSSetUnorderedAccessViews(0, 1, &nullUAV, nullptr);
+	m_Context->CSSetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullSRVs);
+	if (FAILED(m_PostShader->Bind_SRV(VolumetricMap, m_FroxelVolumeSRV)))
+		return;
+
+#ifdef _DEBUG
+	// Ctrl+F1: 화면 보정이 더할 산란을 RT_VOLUMETRIC에 풀고, 같은 공기를 픽셀마다 256걸음 따라간 참조를 RT_COMPARE에 둔다.
+	if (!m_ShowRenderTargets)
+		return;
 	if (SUCCEEDED(GAME_INSTANCE->Begin_MultiRenderTarget(MRT_VOLUMETRIC)))
 	{
-		m_PostShader->Begin(ETOI(POSTPROCESS::VOLUMETRIC));
+		m_PostShader->Begin(ETOI(POSTPROCESS::FROXEL_RESOLVE));
 		m_Buffer->Render();
 		GAME_INSTANCE->End_MultiRenderTarget();
 	}
-
-	// 2) 노이즈 제거
-	if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_PostShader, DefaultMap, RT_VOLUMETRIC_RAW)))
-		return;
-	if (SUCCEEDED(GAME_INSTANCE->Begin_MultiRenderTarget(MRT_VOLUMETRIC_BLUR)))
+	if (SUCCEEDED(GAME_INSTANCE->Begin_MultiRenderTarget(MRT_COMPARE)))
 	{
-		m_PostShader->Begin(ETOI(POSTPROCESS::VOLUMETRIC_BLUR));
+		m_PostShader->Begin(ETOI(POSTPROCESS::VOLUMETRIC_REFERENCE));
 		m_Buffer->Render();
 		GAME_INSTANCE->End_MultiRenderTarget();
+		m_CompareTarget = &RT_VOLUMETRIC;
 	}
+#endif
 }
 
 void Renderer::Start_ScreenGlitch(Float strength, Float duration, Bool bands)
@@ -634,53 +855,62 @@ Float Renderer::Get_GlitchStrength(Float elapsed) const
 
 void Renderer::Render_Grade() const
 {
-	if (!m_VolumetricReady && m_ColorGrade == Vector3{ 1.f, 1.f, 1.f } && m_ColorTint == Color{ 1.f, 1.f, 1.f, 1.f } &&
-		(m_FogDistance <= 0.f || m_FogOpacity <= 0.f) && m_Bloom <= 0.f && !m_GlowReady && m_Glitch <= 0.f)
-		return;
-	// 보정은 지금 화면을 읽어 같은 화면에 쓰므로 RT_SCENE 사본을 읽는다(DISTORTION과 같은 사본).
-	if (FAILED(GAME_INSTANCE->Copy_BoundRenderTarget(RT_SCENE)))
+	// RT_HDR -> View 타깃의 유일한 해소 패스라 효과가 모두 꺼져도 돈다(톤맵). RT_HDR을 못 열었으면 화면은 이미 View 타깃에 있다.
+	if (!m_SceneTargetOpen || FAILED(GAME_INSTANCE->End_SceneRenderTarget()))
 		return;
 	if (FAILED(m_PostShader->Bind_Matrix(WorldMatrix, &m_WorldMatrix)))
 		return;
-	if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_PostShader, DefaultMap, RT_SCENE)))
+	if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_PostShader, DefaultMap, RT_HDR)))
 		return;
-	// 안개(블룸 원본과 보정)는 이 View의 카메라·장면 깊이·활성 방향광이 필요하다.
+	// 안개(보정)는 이 View의 카메라·장면 깊이·활성 방향광이 필요하다.
 	if (FAILED(GAME_INSTANCE->Bind_TransformMatrix(m_PostShader, ViewMatrix, D3DTS::VIEW)))
 		return;
 	if (FAILED(Bind_ForwardLighting(m_PostShader)))
 		return;
 	if (FAILED(m_Buffer->Bind_Resources()))
 		return;
-	// 블룸: 안개를 씌운 화면의 밝은 부분(레벨 블룸 세기를 곱해)과 발광을 가로·세로로 흐려 RT_BLOOM에 둔다
-	// (입력 텍스처만 바꿔 묶는다). 화면 보정은 발광 자체와 이 블룸을 더한다.
+	// 화면 보정은 발광 자체와 블룸을 더한다.
 	if (m_GlowReady && FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_PostShader, EmissiveMap, RT_EMISSIVE)))
 		return;
 	if (m_Bloom > 0.f || m_GlowReady)
-	{
-		if (SUCCEEDED(GAME_INSTANCE->Begin_MultiRenderTarget(MRT_BLOOM_H)))
-		{
-			m_PostShader->Begin(ETOI(POSTPROCESS::BLOOM_H));
-			m_Buffer->Render();
-			GAME_INSTANCE->End_MultiRenderTarget();
-		}
-		if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_PostShader, DefaultMap, RT_BLOOM_H)))
-			return;
-		if (SUCCEEDED(GAME_INSTANCE->Begin_MultiRenderTarget(MRT_BLOOM)))
-		{
-			m_PostShader->Begin(ETOI(POSTPROCESS::BLOOM_V));
-			m_Buffer->Render();
-			GAME_INSTANCE->End_MultiRenderTarget();
-		}
-		if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_PostShader, DefaultMap, RT_SCENE)))
-			return;
-	}
+		Render_Bloom();
 	if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_PostShader, BloomMap, RT_BLOOM)))
 		return;
-	// 볼류메트릭 합성: 헤이즈는 장면 깊이로 거리를 재고 방향광 환경광 색으로, 산란은 블러한 결과에 방향광 색을 곱해 더한다.
-	if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_PostShader, VolumetricMap, RT_VOLUMETRIC)))
+	// 볼류메트릭 합성: 픽셀 깊이의 프록셀 투과율로 환경광 색 헤이즈를 씌우고, 산란에 방향광 색을 곱해 더한다.
+	if (FAILED(m_PostShader->Bind_SRV(VolumetricMap, m_FroxelVolumeSRV)))
 		return;
 	m_PostShader->Begin(ETOI(POSTPROCESS::GRADE));
 	m_Buffer->Render();
+}
+
+void Renderer::Render_Bloom() const
+{
+	// 안개를 씌운 RT_HDR의 밝은 부분(레벨 블룸 세기를 곱해)과 발광을 가로로 흐려 RT_BLOOM_H에,
+	// 그것을 세로로 흐려 RT_BLOOM에 둔다. 안개는 이 View의 카메라·장면 깊이·활성 방향광이 필요하다.
+	if (FAILED(m_BloomShader->Bind_Matrix(WorldMatrix, &m_WorldMatrix)))
+		return;
+	if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_BloomShader, DefaultMap, RT_HDR)))
+		return;
+	if (FAILED(GAME_INSTANCE->Bind_TransformMatrix(m_BloomShader, ViewMatrix, D3DTS::VIEW)))
+		return;
+	if (FAILED(Bind_ForwardLighting(m_BloomShader)))
+		return;
+	if (m_GlowReady && FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_BloomShader, EmissiveMap, RT_EMISSIVE)))
+		return;
+	if (SUCCEEDED(GAME_INSTANCE->Begin_MultiRenderTarget(MRT_BLOOM_H)))
+	{
+		m_BloomShader->Begin(ETOI(BLOOM::HORIZONTAL));
+		m_Buffer->Render();
+		GAME_INSTANCE->End_MultiRenderTarget();
+	}
+	if (FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_BloomShader, DefaultMap, RT_BLOOM_H)))
+		return;
+	if (SUCCEEDED(GAME_INSTANCE->Begin_MultiRenderTarget(MRT_BLOOM)))
+	{
+		m_BloomShader->Begin(ETOI(BLOOM::VERTICAL));
+		m_Buffer->Render();
+		GAME_INSTANCE->End_MultiRenderTarget();
+	}
 }
 
 void Renderer::Render_SSAO() const
@@ -745,7 +975,7 @@ void Renderer::Render_Lights() const
 	if (FAILED(GAME_INSTANCE->Bind_TransformMatrix(m_Shader, ViewMatrix, D3DTS::VIEW)))
 		return;
 
-	if (FAILED(Bind_Shadow(m_Shader)))
+	if (FAILED(Bind_Shadow(m_Shader)) || FAILED(Bind_Environment(m_Shader)))
 		return;
 
 	if (FAILED(m_Buffer->Bind_Resources()))
@@ -767,11 +997,12 @@ HRESULT Renderer::Bind_Shadow(const Shared<Shader>& shader) const
 	for (uint32 cascade = 0; cascade < SHADOW_CASCADE_COUNT; ++cascade)
 		shadowBuffer.cascadeMatrices[cascade] = m_ShadowMatrices[cascade];
 	shadowBuffer.bakedMatrix = m_BakedMatrix;
-	shadowBuffer.splitDepths = m_ShadowSplits;
+	// 캐스케이드는 화면 View 깊이로 나눴으므로 프로브 면에서는 분할을 0으로 두어 정적 그림자만 쓴다.
+	shadowBuffer.splitDepths = m_EnvironmentPass ? Vector4{} : m_ShadowSplits;
 	shadowBuffer.params = Vector4{ m_ShadowReady ? 1.f : 0.f, SHADOW_DEPTH_BIAS, 1.f / SHADOW_MAP_SIZE, SHADOW_CASCADE_OVERLAP };
 	shadowBuffer.bakedParams = Vector4{ m_ShadowReady && m_BakedReady ? 1.f : 0.f, BAKED_SHADOW_DEPTH_BIAS,
 		1.f / BAKED_SHADOW_MAP_SIZE, m_BakedTexelWorld };
-	shadowBuffer.debug = Vector4{ m_CascadeDebug && m_ShadowReady ? 1.f : 0.f, 0.f, 0.f, 0.f };
+	shadowBuffer.debug = Vector4{ m_CascadeDebug && m_ShadowReady && !m_EnvironmentPass ? 1.f : 0.f, 0.f, 0.f, 0.f };
 	if (FAILED(shader->Bind_CBufferData(shadowBuffer)) || FAILED(shader->Bind_SRV(ShadowMap, m_ShadowSRV)) ||
 		FAILED(shader->Bind_SRV(BakedShadowMap, m_BakedSRV)))
 		return E_FAIL;
@@ -788,14 +1019,169 @@ HRESULT Renderer::Bind_ForwardLighting(const Shared<Shader>& shader) const
 	{
 		lightBuffer.direction = light->direction;
 		lightBuffer.position = light->position;
-		lightBuffer.diffuse = light->diffuse;
-		lightBuffer.ambient = light->ambient;
-		lightBuffer.specular = light->specular;
+		lightBuffer.diffuse = Srgb_ToLinear(light->diffuse);
+		lightBuffer.ambient = Srgb_ToLinear(light->ambient);
+		lightBuffer.specular = Srgb_ToLinear(light->specular);
 		lightBuffer.range = light->range;
 	}
-	if (FAILED(shader->Bind_CBufferData(lightBuffer)) || FAILED(Bind_Shadow(shader)))
+	if (FAILED(shader->Bind_CBufferData(lightBuffer)) || FAILED(Bind_Shadow(shader)) || FAILED(Bind_Environment(shader)))
 		return E_FAIL;
 	return GAME_INSTANCE->Bind_RenderTarget_ShaderResource(shader, DepthMap, RT_DEPTH);
+}
+
+HRESULT Renderer::Bind_Environment(const Shared<Shader>& shader) const
+{
+	if (!shader)
+		return E_INVALIDARG;
+	/* 프로브 면은 지난 프로브로 비추지 않는다(반사가 프로브마다 쌓인다). 상수 환경광으로 그리고 톤 매핑 없이 HDR로 둔다.
+	   EnvironmentBuffer가 없는 셰이더는 Bind_CBufferData가 그냥 지나간다. */
+	const Bool ready = m_IBL && m_EnvironmentReady && !m_EnvironmentPass;
+	EnvironmentCB environmentBuffer{};
+	environmentBuffer.params = Vector4{ ready ? 1.f : 0.f, m_EnvironmentPass ? 1.f : 0.f,
+		static_cast<Float>(ENVIRONMENT_MIP_COUNT - 1), 1.f };
+	if (FAILED(shader->Bind_CBufferData(environmentBuffer)))
+		return E_FAIL;
+	if (!ready)
+		return S_OK;
+	if (shader->Has_SRV(EnvironmentMap) && FAILED(shader->Bind_SRV(EnvironmentMap, m_PrefilterSRV)))
+		return E_FAIL;
+	if (shader->Has_SRV(IrradianceMap) && FAILED(shader->Bind_SRV(IrradianceMap, m_IrradianceSRV)))
+		return E_FAIL;
+	if (shader->Has_SRV(BRDFMap) && FAILED(shader->Bind_SRV(BRDFMap, m_BRDFSRV)))
+		return E_FAIL;
+	return S_OK;
+}
+
+Bool Renderer::Begin_EnvironmentFace()
+{
+	if (m_EnvironmentFrameDone || !m_IBL || !m_EnvironmentCaptureRTVs[0])
+		return false;
+	m_EnvironmentFrameDone = true;
+	// 방향광이 없는 화면(타이틀·로딩)은 찍지 않는다.
+	const LIGHT_DESC* light = GAME_INSTANCE->Find_ActiveLight(LIGHT::DIRECTIONAL);
+	if (nullptr == light)
+		return false;
+	// near/far는 Render_Shadows처럼 PROJ에서 구한다. 하늘은 z = w로 그려 far와 상관없이 남는다.
+	const Matrix cameraView = GAME_INSTANCE->Get_Transform(D3DTS::VIEW);
+	const Matrix cameraProj = GAME_INSTANCE->Get_Transform(D3DTS::PROJ);
+	if (cameraProj._34 == 0.f || cameraProj._33 == 0.f || cameraProj._33 == 1.f)
+		return false;
+	const Float nearZ = -cameraProj._43 / cameraProj._33;
+	const Float farZ = -cameraProj._43 / (cameraProj._33 - 1.f);
+	if (!(nearZ > 0.f) || !(farZ > nearZ))
+		return false;
+
+	/* 새로 찍기는 면 0에서만 정한다: 아직 없거나, 카메라가 ENVIRONMENT_RECAPTURE_DISTANCE 넘게 옮겼거나, 방향광(방향·색·환경광)이나
+	   정적 그룹이 바뀌었을 때. 한 바퀴(6프레임) 동안은 처음 자리에서 찍어 면끼리 어긋나지 않게 한다. */
+	if (0 == m_EnvironmentFace)
+	{
+		const Vector3 eye = cameraView.Invert().Translation();
+		const array<Vector4, 3> lightState{ light->direction, light->diffuse, light->ambient };
+		const size_t signature = Hash_StaticGroup();
+		if (m_EnvironmentReady && lightState == m_EnvironmentLight && signature == m_EnvironmentSignature &&
+			Vector3::DistanceSquared(eye, m_EnvironmentPosition) <= ENVIRONMENT_RECAPTURE_DISTANCE * ENVIRONMENT_RECAPTURE_DISTANCE)
+			return false;
+		m_EnvironmentPosition = eye;
+		m_EnvironmentLight = lightState;
+		m_EnvironmentSignature = signature;
+	}
+
+	// 지난 화면의 조명·디버그 타일이 캡처 큐브를 SRV로 묶어 두었을 수 있다. 렌더 타깃으로 묶기 전에 비운다.
+	ID3D11ShaderResourceView* const nullViews[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT]{};
+	m_Context->PSSetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullViews);
+	m_Context->CSSetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullViews);
+	m_Context->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, m_EnvironmentSavedRTVs.data(), &m_EnvironmentSavedDSV);
+	m_EnvironmentSavedViewportCount = 1;
+	m_Context->RSGetViewports(&m_EnvironmentSavedViewportCount, &m_EnvironmentSavedViewport);
+	m_EnvironmentSavedView = cameraView;
+	m_EnvironmentSavedProj = cameraProj;
+
+	// 면 순서 +X -X +Y -Y +Z -Z와 위쪽은 D3D 큐브 배치다(EnvironmentShader Cube_Direction과 같다).
+	static const Vector3 forwards[6]{ { 1.f, 0.f, 0.f }, { -1.f, 0.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, -1.f, 0.f },
+		{ 0.f, 0.f, 1.f }, { 0.f, 0.f, -1.f } };
+	static const Vector3 ups[6]{ { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, 0.f, -1.f }, { 0.f, 0.f, 1.f },
+		{ 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f } };
+	GAME_INSTANCE->Set_Transform(D3DTS::VIEW, XMMatrixLookToLH(m_EnvironmentPosition, forwards[m_EnvironmentFace], ups[m_EnvironmentFace]));
+	GAME_INSTANCE->Set_Transform(D3DTS::PROJ, XMMatrixPerspectiveFovLH(XM_PIDIV2, 1.f, nearZ, farZ));
+	GAME_INSTANCE->Update_Pipeline();
+
+	const Float clearColor[4]{ 0.f, 0.f, 0.f, 0.f };
+	ID3D11RenderTargetView* const faceRTV = m_EnvironmentCaptureRTVs[m_EnvironmentFace].Get();
+	m_Context->ClearRenderTargetView(faceRTV, clearColor);
+	m_Context->ClearDepthStencilView(m_EnvironmentDSV.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.f, 0);
+	m_Context->OMSetRenderTargets(1, &faceRTV, m_EnvironmentDSV.Get());
+	const D3D11_VIEWPORT faceViewport{ 0.f, 0.f, static_cast<Float>(ENVIRONMENT_CAPTURE_SIZE),
+		static_cast<Float>(ENVIRONMENT_CAPTURE_SIZE), 0.f, 1.f };
+	m_Context->RSSetViewports(1, &faceViewport);
+	m_EnvironmentPass = true;
+	return true;
+}
+
+void Renderer::End_EnvironmentFace()
+{
+	if (!m_EnvironmentPass)
+		return;
+	m_EnvironmentPass = false;
+	GAME_INSTANCE->Set_Transform(D3DTS::VIEW, m_EnvironmentSavedView);
+	GAME_INSTANCE->Set_Transform(D3DTS::PROJ, m_EnvironmentSavedProj);
+	GAME_INSTANCE->Update_Pipeline();
+	m_Context->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, m_EnvironmentSavedRTVs.data(), m_EnvironmentSavedDSV);
+	m_Context->RSSetViewports(m_EnvironmentSavedViewportCount, &m_EnvironmentSavedViewport);
+	for (ID3D11RenderTargetView*& rtv : m_EnvironmentSavedRTVs)
+	{
+		if (rtv) rtv->Release();
+		rtv = nullptr;
+	}
+	if (m_EnvironmentSavedDSV) m_EnvironmentSavedDSV->Release();
+	m_EnvironmentSavedDSV = nullptr;
+
+	if (++m_EnvironmentFace < 6)
+		return;
+	m_EnvironmentFace = 0;
+	Filter_Environment();
+}
+
+void Renderer::Filter_Environment()
+{
+	// 캡처 큐브의 mip을 채운다. 조명 셰이더가 거른 텍스처를 SRV로 묶어 두었을 수 있어 UAV로 쓰기 전에 비운다.
+	ID3D11ShaderResourceView* const nullViews[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT]{};
+	ID3D11UnorderedAccessView* const nullUAV = nullptr;
+	m_Context->PSSetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullViews);
+	m_Context->CSSetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullViews);
+	m_Context->GenerateMips(m_EnvironmentCaptureSRV.Get());
+	if (FAILED(m_EnvironmentShader->Bind_SRV(EnvironmentCaptureMap, m_EnvironmentCaptureSRV)))
+		return;
+
+	// mip m은 거칠기 m / (ENVIRONMENT_MIP_COUNT - 1)의 GGX로 거른다. mip 0(거칠기 0)은 캡처를 그대로 옮긴다.
+	EnvironmentCB environmentBuffer{};
+	for (uint32 mip = 0; mip < ENVIRONMENT_MIP_COUNT; ++mip)
+	{
+		const uint32 size = ENVIRONMENT_CAPTURE_SIZE >> mip;
+		environmentBuffer.filter = Vector4{ static_cast<Float>(mip) / (ENVIRONMENT_MIP_COUNT - 1), static_cast<Float>(size),
+			static_cast<Float>(ENVIRONMENT_CAPTURE_SIZE), static_cast<Float>(ENVIRONMENT_SAMPLE_COUNT) };
+		if (FAILED(m_EnvironmentShader->Bind_CBufferData(environmentBuffer)) ||
+			FAILED(m_EnvironmentShader->Bind_UAV(EnvironmentOutput, m_PrefilterUAVs[mip])) ||
+			FAILED(m_EnvironmentShader->Begin(ETOI(ENVIRONMENT::PREFILTER))))
+			return;
+		const UINT groups = (size + ENVIRONMENT_THREAD_GROUP - 1) / ENVIRONMENT_THREAD_GROUP;
+		m_Context->Dispatch(groups, groups, 6);
+		m_Context->CSSetUnorderedAccessViews(0, 1, &nullUAV, nullptr);
+	}
+
+	// 확산 조도: 작은 캡처 mip의 텍셀 전부를 코사인·입체각으로 합친다.
+	const uint32 sourceSize = ENVIRONMENT_CAPTURE_SIZE >> IRRADIANCE_SOURCE_MIP;
+	environmentBuffer.filter = Vector4{ static_cast<Float>(IRRADIANCE_SOURCE_MIP), static_cast<Float>(IRRADIANCE_SIZE),
+		static_cast<Float>(sourceSize), 0.f };
+	if (FAILED(m_EnvironmentShader->Bind_CBufferData(environmentBuffer)) ||
+		FAILED(m_EnvironmentShader->Bind_UAV(EnvironmentOutput, m_IrradianceUAV)) ||
+		FAILED(m_EnvironmentShader->Begin(ETOI(ENVIRONMENT::IRRADIANCE))))
+		return;
+	const UINT irradianceGroups = (IRRADIANCE_SIZE + ENVIRONMENT_THREAD_GROUP - 1) / ENVIRONMENT_THREAD_GROUP;
+	m_Context->Dispatch(irradianceGroups, irradianceGroups, 6);
+	m_Context->CSSetUnorderedAccessViews(0, 1, &nullUAV, nullptr);
+	m_Context->CSSetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullViews);
+	m_EnvironmentShader->Bind_UAV(EnvironmentOutput, nullptr);
+	m_EnvironmentReady = true;
 }
 
 void Renderer::Read_OcclusionDepth(OCCLUSION_VIEW& view)
@@ -1043,42 +1429,39 @@ void Renderer::Render_Debug()
 	if (!m_ShowRenderTargets)
 		return;
 
-	for (const RenderTargetDebugTile& tile : RenderTargetDebugTiles)
-		GAME_INSTANCE->Ready_RenderTarget_Debug(tile.tag, tile.x, tile.y, tile.size, tile.size);
-	if (FAILED(GAME_INSTANCE->Render_RenderTarget_Debug(m_Buffer, m_Shader, MRT_GameObject)))
+	// 렌더 타깃이 없는 타일은 그 패스가 읽는 텍스처를 여기서 묶는다(노이즈는 Initialize에서 묶었다).
+	if (FAILED(m_Shader->Bind_SRV(BakedShadowMap, m_BakedSRV)) || FAILED(m_Shader->Bind_SRV(ShadowMap, m_ShadowSRV)) ||
+		FAILED(m_Shader->Bind_SRV(FroxelMap, m_FroxelInjectSRV)) || FAILED(m_Shader->Bind_SRV(VolumetricMap, m_FroxelVolumeSRV)) ||
+		FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_Shader, CompareMap, RT_COMPARE)) ||
+		FAILED(m_Shader->Bind_SRV(EnvironmentCaptureMap, m_EnvironmentCaptureSRV)))
 		return;
-
-	if (FAILED(GAME_INSTANCE->Render_RenderTarget_Debug(m_Buffer, m_Shader, MRT_LIGHT)))
-		return;
-	if (FAILED(GAME_INSTANCE->Render_RenderTarget_Debug(m_Buffer, m_Shader, MRT_SSAO)))
-		return;
-	if (FAILED(GAME_INSTANCE->Render_RenderTarget_Debug(m_Buffer, m_Shader, MRT_SSAO_BLUR)))
-		return;
-	if (FAILED(GAME_INSTANCE->Render_RenderTarget_Debug(m_Buffer, m_Shader, MRT_VOLUMETRIC)))
-		return;
-	if (FAILED(GAME_INSTANCE->Render_RenderTarget_Debug(m_Buffer, m_Shader, MRT_VOLUMETRIC_BLUR)))
-		return;
-	if (FAILED(GAME_INSTANCE->Render_RenderTarget_Debug(m_Buffer, m_Shader, MRT_EMISSIVE)))
-		return;
-	if (FAILED(GAME_INSTANCE->Render_RenderTarget_Debug(m_Buffer, m_Shader, MRT_BLOOM_H)))
-		return;
-	if (FAILED(GAME_INSTANCE->Render_RenderTarget_Debug(m_Buffer, m_Shader, MRT_BLOOM)))
-		return;
-
-	// 정적 그림자 맵은 RenderTargetManager 밖의 깊이 텍스처라 여기서 따로 그린다.
-	if (!m_BakedReady)
-		return;
+	// DEPTH_DEBUG의 g_ProjMatrix는 Render_Lights가 이 셰이더에 올린 이 View의 CameraCB가 그대로 남아 있다.
 	UINT count = 1;
 	D3D11_VIEWPORT viewport{};
 	m_Context->RSGetViewports(&count, &viewport);
-	const RenderTargetDebugTile& tile = ShadowMapDebugTile;
-	Matrix tileMatrix = Matrix::CreateScale(tile.size, tile.size, 1.f);
-	tileMatrix._41 = tile.x - viewport.Width * 0.5f;
-	tileMatrix._42 = -tile.y + viewport.Height * 0.5f;
-	if (FAILED(m_Shader->Bind_Matrix(WorldMatrix, &tileMatrix)) || FAILED(m_Shader->Bind_SRV(BakedShadowMap, m_BakedSRV)))
-		return;
-	m_Shader->Begin(ETOI(DEFERRED::SHADOW_DEBUG));
-	m_Buffer->Bind_Resources();
-	m_Buffer->Render();
+	for (const RenderTargetDebugTile& tile : RenderTargetDebugTiles)
+	{
+		// 이 View에서 그리지 않은 그림자 맵·프록셀과 비교 대상이 없는 차이 타일은 비워 둔다.
+		const Bool cascade = DEFERRED::CASCADE0_DEBUG == tile.pass || DEFERRED::CASCADE1_DEBUG == tile.pass;
+		const Bool froxel = DEFERRED::FROXEL_DEBUG == tile.pass || DEFERRED::FROXEL_VOLUME_DEBUG == tile.pass ||
+			RT_VOLUMETRIC == tile.tag;
+		// 환경 프로브 타일은 IBL 텍스처가 만들어졌을 때만 그린다(Render_Lights의 Bind_Environment가 묶어 두었다).
+		const Bool environment = DEFERRED::ENVIRONMENT_CAPTURE_DEBUG <= tile.pass && DEFERRED::ENVIRONMENT_BRDF_DEBUG >= tile.pass;
+		if ((DEFERRED::SHADOW_DEBUG == tile.pass && !m_BakedReady) || (cascade && !m_ShadowReady) ||
+			(froxel && !m_VolumetricReady) || (DEFERRED::DIFF_DEBUG == tile.pass && nullptr == m_CompareTarget) ||
+			(environment && !(m_IBL && m_EnvironmentReady)))
+			continue;
+		const wstring& target = DEFERRED::DIFF_DEBUG == tile.pass ? *m_CompareTarget : tile.tag;
+		if (!target.empty() && FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_Shader, DefaultMap, target)))
+			continue;
+		Matrix tileMatrix = Matrix::CreateScale(tile.size, tile.size, 1.f);
+		tileMatrix._41 = tile.x - viewport.Width * 0.5f;
+		tileMatrix._42 = -tile.y + viewport.Height * 0.5f;
+		if (FAILED(m_Shader->Bind_Matrix(WorldMatrix, &tileMatrix)))
+			return;
+		m_Shader->Begin(ETOI(tile.pass));
+		m_Buffer->Bind_Resources();
+		m_Buffer->Render();
+	}
 }
 #endif

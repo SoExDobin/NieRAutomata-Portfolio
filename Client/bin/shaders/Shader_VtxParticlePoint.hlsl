@@ -1,4 +1,7 @@
 #include "EngineShaderDefine.hlsli"
+#include "EngineShaderCommon.hlsli"
+#include "EngineShaderNoise.hlsli"
+#include "EngineShaderSceneTexture.hlsli"
 
 float4x4 g_WorldMatrix;
 float4x4 g_ViewMatrix;
@@ -72,7 +75,7 @@ float4 PS_Explode(GS_OUT input) : SV_TARGET0
     float4 color = g_DiffuseTexture.Sample(LinearClampSampler, input.texcoord) * g_ExplodeTint;
     color.a *= input.alpha * g_FadeAlpha;
     if (color.a < 0.01f) discard;
-    return color;
+    return Node_EffectToLinear(color);
 }
 
 // One quad spanned by the world matrix's right/up rows, so the caller picks its facing: the Pod's muzzle sigil faces the
@@ -83,20 +86,6 @@ uint g_QuadGlow = 0;
 // A spark burning out: x 0~1 how far it has broken up, y its seed (0 0: whole). Noise cells eat it from the tail
 // (texcoord y 1) toward the head, each fresh edge flaring white-hot before it goes.
 float2 g_QuadDissolve = float2(0.f, 0.f);
-
-float Node_Hash(float n)
-{
-    return frac(sin(n * 12.9898f + 78.233f) * 43758.5453f);
-}
-
-float Node_ValueNoise(float2 p)
-{
-    const float2 i = floor(p);
-    const float2 f = frac(p);
-    const float2 u = f * f * (3.f - 2.f * f);
-    const float n = dot(i, float2(1.f, 57.f));
-    return lerp(lerp(Node_Hash(n), Node_Hash(n + 1.f), u.x), lerp(Node_Hash(n + 57.f), Node_Hash(n + 58.f), u.x), u.y);
-}
 
 [maxvertexcount(4)]
 void GS_Quad(point VS_OUT input[1], inout TriangleStream<GS_OUT> stream)
@@ -137,12 +126,11 @@ float4 PS_Quad(GS_OUT input) : SV_TARGET0
         coverage = saturate(coverage * (1.f + edge));
     }
     clip(coverage - 0.004f);
-    return float4(texel.rgb * g_QuadTint.rgb * coverage * flare, coverage);
+    return Node_EffectToLinear(float4(texel.rgb * g_QuadTint.rgb * coverage * flare, coverage));
 }
 
 // Pl0000Shockwave: a flat ring on the floor (a GS_Quad laid down) that runs out to the blast's reach and dies, bending
 // the lit screen across its crest like a lens and glowing pale on it. x progress 0~1, y refraction, z emissive.
-Texture2D g_SceneTexture;   // lit screen copied before RENDERGROUP::DISTORTION
 float4 g_ShockRing = float4(0.f, 1.f, 1.f, 0.f);
 
 float4 PS_ShockRing(GS_OUT input) : SV_TARGET0
@@ -167,11 +155,9 @@ float4 PS_ShockRing(GS_OUT input) : SV_TARGET0
     screenOut /= max(length(screenOut), 0.0001f);
 
     // Inside the crest pulls in and outside pushes out; the shift is a fraction of the screen height.
-    uint w, h;
-    g_SceneTexture.GetDimensions(w, h);
-    const float2 shift = screenOut * (-x * band) * fade * g_ShockRing.y * (0.025f * h);
-    float3 scene = g_SceneTexture.Sample(LinearClampSampler, (input.position.xy + shift) / float2(w, h)).rgb;
-    scene += float3(1.f, 0.96f, 0.88f) * band * band * fade * g_ShockRing.z;
+    const float2 shift = screenOut * (-x * band) * fade * g_ShockRing.y * (0.025f * Node_ScreenSize().y);
+    float3 scene = g_SceneTexture.Sample(LinearClampSampler, Node_ScreenUV(input.position.xy + shift)).rgb;
+    scene += Node_SrgbToLinearHdr(float3(1.f, 0.96f, 0.88f) * band * band * fade * g_ShockRing.z);   // scene stays linear
     return float4(scene, 1.f);
 }
 
@@ -251,12 +237,12 @@ float4 PS_Evade(EV_GS_OUT input) : SV_TARGET0
     {
         const float bend = 0.5f + sin(input.uv.x * 5.8f) * 0.16f;
         const float d = abs(input.uv.y - bend);
-        coverage = exp(-d * d * 190.f) * sin(input.uv.x * 3.14159f);
+        coverage = exp(-d * d * 190.f) * sin(input.uv.x * PI);
         color = float3(0.92f, 0.96f, 0.82f);
     }
     const float strength = coverage * input.life * g_EvadeStrength;
     clip(strength - 0.008f);
-    return float4(color * strength, strength);
+    return Node_EffectToLinear(float4(color * strength, strength));
 }
 
 // Firework: one burst per draw, one instance per star. Each star's way out is a Fibonacci-sphere direction turned
@@ -309,16 +295,16 @@ FW_VS_OUT VS_Firework(VS_IN input)
 
     const bool balls = g_FireworkShape.w > 0.5f;
     const float age = g_FireworkBurst.w;
-    const float life = g_FireworkShape.y * lerp(0.8f, 1.1f, Node_Hash(i + seed * 17.f));
-    const float speed = g_FireworkShape.x * FIREWORK_DRAG * lerp(balls ? 0.5f : 0.85f, 1.f, Node_Hash(i * 3.1f + seed));
+    const float life = g_FireworkShape.y * lerp(0.8f, 1.1f, Node_Hash11(i + seed * 17.f));
+    const float speed = g_FireworkShape.x * FIREWORK_DRAG * lerp(balls ? 0.5f : 0.85f, 1.f, Node_Hash11(i * 3.1f + seed));
 
     FW_VS_OUT output;
     output.worldPosition = Firework_Position(direction, speed, age);
     output.tailPosition = balls ? output.worldPosition : Firework_Position(direction, speed, max(age - FIREWORK_TRAIL, 0.f));
     const float fade = saturate(1.f - age / life);
-    const float twinkle = balls ? 1.f : lerp(1.f, 0.35f + 0.65f * step(0.5f, frac(age * 9.f + Node_Hash(i * 7.3f))), saturate(age / life * 2.f - 0.8f));
+    const float twinkle = balls ? 1.f : lerp(1.f, 0.35f + 0.65f * step(0.5f, frac(age * 9.f + Node_Hash11(i * 7.3f))), saturate(age / life * 2.f - 0.8f));
     output.strength = input.instanceId < g_FireworkStars ? fade * fade * twinkle : 0.f;
-    output.color = balls ? FIREWORK_BALL_COLORS[(uint)(Node_Hash(i * 5.7f + seed) * 4.f) % 4] : g_QuadTint.rgb;
+    output.color = balls ? FIREWORK_BALL_COLORS[(uint)(Node_Hash11(i * 5.7f + seed) * 4.f) % 4] : g_QuadTint.rgb;
     output.size = g_FireworkShape.x * (balls ? 0.14f : 0.06f);
     return output;
 }
@@ -367,6 +353,13 @@ float4 PS_Firework(FW_GS_OUT input) : SV_TARGET0
     return float4(color, 0.f);
 }
 
+// PS_Firework in the linear HDR scene: SparkEffect's spray (RENDERGROUP::BLEND). Firework's own passes draw in WORLDUI
+// after PS_Grade and stay display colour.
+float4 PS_SprayScene(FW_GS_OUT input) : SV_TARGET0
+{
+    return Node_EffectToLinear(PS_Firework(input));
+}
+
 // Spark spray (SparkEffect): a hit's fine sparks in one draw, one instance each, placed from the instance index as
 // Firework places its stars. Each flies out within a cone round the axis (spread 0: along it, 1: anywhere over its
 // half), slows under drag and falls, and is drawn by GS_Firework as a streak back to where it was trail seconds before,
@@ -390,8 +383,8 @@ FW_VS_OUT VS_Spray(VS_IN input)
     const float i = (float)input.instanceId;
     const float seed = g_SprayLook.w;
     // A random way out, folded onto the axis's half and drawn toward the axis as the spread narrows.
-    const float z = Node_Hash(i * 1.37f + seed) * 2.f - 1.f;
-    const float phi = Node_Hash(i * 2.71f + seed * 3.f) * 6.2831853f;
+    const float z = Node_Hash11(i * 1.37f + seed) * 2.f - 1.f;
+    const float phi = Node_Hash11(i * 2.71f + seed * 3.f) * TWO_PI;
     const float ring = sqrt(saturate(1.f - z * z));
     float3 way = float3(ring * cos(phi), z, ring * sin(phi));
     const float3 axis = g_SprayAim.xyz;
@@ -400,8 +393,8 @@ FW_VS_OUT VS_Spray(VS_IN input)
         way -= 2.f * along * axis;
     const float3 direction = normalize(lerp(axis, way, g_SprayAim.w));
 
-    const float speed = lerp(g_SprayMotion.x, g_SprayMotion.y, Node_Hash(i * 3.91f + seed * 5.f));
-    const float life = g_SprayLook.x * lerp(0.45f, 1.f, Node_Hash(i * 5.17f + seed * 7.f));
+    const float speed = lerp(g_SprayMotion.x, g_SprayMotion.y, Node_Hash11(i * 3.91f + seed * 5.f));
+    const float life = g_SprayLook.x * lerp(0.45f, 1.f, Node_Hash11(i * 5.17f + seed * 7.f));
     const float drag = max(g_SprayMotion.w, 0.001f);
     const float age = g_SprayBurst.w;
     const float progress = saturate(age / life);
@@ -410,10 +403,10 @@ FW_VS_OUT VS_Spray(VS_IN input)
     output.worldPosition = Spray_Position(direction * speed, drag, age);
     output.tailPosition = Spray_Position(direction * speed, drag, max(age - g_SprayLook.z, 0.f));
     const float fade = 1.f - progress;
-    const float flicker = lerp(1.f, 0.35f + 0.65f * step(0.4f, frac(age * 14.f + Node_Hash(i * 7.3f + seed))), saturate(progress * 2.f - 0.6f));
+    const float flicker = lerp(1.f, 0.35f + 0.65f * step(0.4f, frac(age * 14.f + Node_Hash11(i * 7.3f + seed))), saturate(progress * 2.f - 0.6f));
     output.strength = input.instanceId < g_SprayCount ? fade * fade * flicker : 0.f;
     output.color = lerp(SPRAY_HOT, g_QuadTint.rgb, saturate(progress * 1.5f));
-    output.size = g_SprayLook.y * lerp(0.6f, 1.2f, Node_Hash(i * 9.4f + seed * 11.f));
+    output.size = g_SprayLook.y * lerp(0.6f, 1.2f, Node_Hash11(i * 9.4f + seed * 11.f));
     return output;
 }
 
@@ -451,31 +444,31 @@ CF_VS_OUT VS_Confetti(VS_IN input)
     const float3 side = normalize(abs(axis.y) < 0.99f ? cross(axis, float3(0.f, 1.f, 0.f)) : float3(1.f, 0.f, 0.f));
     const float3 side2 = cross(axis, side);
     // Up to about 60 degrees off the throw.
-    const float cosine = lerp(0.5f, 1.f, Node_Hash(i * 1.37f + seed));
-    const float phi = Node_Hash(i * 2.71f + seed * 3.f) * 6.2831853f;
+    const float cosine = lerp(0.5f, 1.f, Node_Hash11(i * 1.37f + seed));
+    const float phi = Node_Hash11(i * 2.71f + seed * 3.f) * TWO_PI;
     const float ring = sqrt(saturate(1.f - cosine * cosine));
     const float3 way = axis * cosine + (side * cos(phi) + side2 * sin(phi)) * ring;
-    const float speed = lerp(2.f, 5.f, Node_Hash(i * 3.91f + seed * 5.f));
+    const float speed = lerp(2.f, 5.f, Node_Hash11(i * 3.91f + seed * 5.f));
 
     // Thrown out and slowed by the air (v (1 - e^-dt) / d) while sinking toward the settled fall.
     const float age = g_ConfettiBurst.w;
     const float slow = (1.f - exp(-CONFETTI_DRAG * age)) / CONFETTI_DRAG;
     float3 position = g_ConfettiBurst.xyz + way * speed * slow;
     position.y -= CONFETTI_FALL * (age - slow);
-    const float sway = sin(age * lerp(2.f, 4.f, Node_Hash(i * 8.1f + seed)) + Node_Hash(i * 7.3f + seed) * 6.2831853f);
+    const float sway = sin(age * lerp(2.f, 4.f, Node_Hash11(i * 8.1f + seed)) + Node_Hash11(i * 7.3f + seed) * TWO_PI);
     const bool landed = position.y <= g_ConfettiFloor + 0.02f;
     position += landed ? float3(0.f, 0.f, 0.f) : side * sway * 0.3f * saturate(age);
     position.y = max(position.y, g_ConfettiFloor + 0.02f);
 
-    const float life = CONFETTI_LIFE * lerp(0.7f, 1.f, Node_Hash(i * 5.17f + seed * 7.f));
-    const float tumble = lerp(15.f, 30.f, Node_Hash(i * 6.6f + seed));     // frames per second
+    const float life = CONFETTI_LIFE * lerp(0.7f, 1.f, Node_Hash11(i * 5.17f + seed * 7.f));
+    const float tumble = lerp(15.f, 30.f, Node_Hash11(i * 6.6f + seed));     // frames per second
     CF_VS_OUT output;
     output.worldPosition = position;
-    output.look.x = floor(Node_Hash(i * 9.4f + seed * 11.f) * 4.f);
+    output.look.x = floor(Node_Hash11(i * 9.4f + seed * 11.f) * 4.f);
     // A piece on the floor lies still on its last frame.
-    output.look.y = floor(fmod(Node_Hash(i * 4.4f + seed * 2.f) * 30.f + (landed ? 0.f : age * tumble), 30.f));
+    output.look.y = floor(fmod(Node_Hash11(i * 4.4f + seed * 2.f) * 30.f + (landed ? 0.f : age * tumble), 30.f));
     output.look.z = input.instanceId < g_ConfettiCount ? saturate((life - age) / 0.6f) : 0.f;
-    output.look.w = Node_Hash(i * 3.3f + seed) * 6.2831853f;
+    output.look.w = Node_Hash11(i * 3.3f + seed) * TWO_PI;
     return output;
 }
 
@@ -510,7 +503,7 @@ float4 PS_Confetti(CF_GS_OUT input) : SV_TARGET0
     float4 color = g_DiffuseTexture.Sample(LinearClampSampler, input.uv);
     color.a *= input.alpha;
     if (color.a < 0.05f) discard;
-    return color;
+    return Node_EffectToLinear(color);
 }
 
 technique11 DefaultTechnique
@@ -578,5 +571,13 @@ technique11 DefaultTechnique
         VertexShader = compile vs_5_0 VS_Confetti();
         GeometryShader = compile gs_5_0 GS_Confetti();
         PixelShader = compile ps_5_0 PS_Confetti();
+    }
+    pass SprayScene
+    {
+        SetRasterizerState(RS_CullNone); SetDepthStencilState(DSS_TestNoWrite, 0);
+        SetBlendState(BS_Additive, float4(0.f, 0.f, 0.f, 0.f), 0xffffffff);
+        VertexShader = compile vs_5_0 VS_Spray();
+        GeometryShader = compile gs_5_0 GS_Firework();
+        PixelShader = compile ps_5_0 PS_SprayScene();
     }
 }

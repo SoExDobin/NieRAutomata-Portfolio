@@ -42,6 +42,7 @@ HRESULT Shader::Initialize_Prototype(const tChar* shaderFilePath, const D3D11_IN
             return E_FAIL;
         m_NumPasses = techniqueDesc.Passes;
         auto passIndices = make_shared<unordered_map<string, uint32>>();
+        passIndices->reserve(m_NumPasses);
         m_InputLayouts.reserve(m_NumPasses);
 
         for (uint32 i = 0; i < m_NumPasses; ++i) 
@@ -64,7 +65,8 @@ HRESULT Shader::Initialize_Prototype(const tChar* shaderFilePath, const D3D11_IN
                 return E_FAIL;
             }
 
-            if (FAILED(m_Device->CreateInputLayout(
+            // A compute pass has no input signature, so it gets no input layout; Begin then only applies it.
+            if (nullptr != passDesc.pIAInputSignature && FAILED(m_Device->CreateInputLayout(
             elements, numElements, passDesc.pIAInputSignature,
             passDesc.IAInputSignatureSize, inputLayout.GetAddressOf())))
             {
@@ -134,15 +136,15 @@ void Shader::On_Destroy() {
 }
 
 HRESULT Shader::Begin(uint32 passIndex) {
-    if (!m_Effect || passIndex >= m_NumPasses || passIndex >= m_InputLayouts.size() ||
-        nullptr == m_InputLayouts[passIndex])
+    if (!m_Effect || passIndex >= m_NumPasses || passIndex >= m_InputLayouts.size())
       return E_INVALIDARG;
 
     // Effects11 leaves a stage the pass does not name as it was, so a particle pass's GS would stick to later draws.
     m_Context->GSSetShader(nullptr, nullptr, 0);
     if (FAILED(m_Effect->GetTechniqueByIndex(0)->GetPassByIndex(passIndex)->Apply(0, m_Context.Get())))
         return E_FAIL;
-    m_Context->IASetInputLayout(m_InputLayouts[passIndex].Get());
+    if (m_InputLayouts[passIndex])
+        m_Context->IASetInputLayout(m_InputLayouts[passIndex].Get());
 
     return S_OK;
 }
@@ -226,6 +228,15 @@ HRESULT Shader::Bind_SRV(const Char *constantName, const ComPtr<ID3D11ShaderReso
     if (nullptr == srvVariable) return E_INVALIDARG;
 
     return srvVariable->SetResource(srv.Get());
+}
+
+HRESULT Shader::Bind_UAV(const Char* constantName, const ComPtr<ID3D11UnorderedAccessView>& uav)
+{
+    if (!m_Effect || nullptr == constantName) return E_INVALIDARG;
+    ID3DX11EffectUnorderedAccessViewVariable* uavVariable = m_Effect->GetVariableByName(constantName)->AsUnorderedAccessView();
+    if (!uavVariable->IsValid()) return E_INVALIDARG;
+
+    return uavVariable->SetUnorderedAccessView(uav.Get());
 }
 
 HRESULT Shader::Bind_Matrix(const Char *constantName, const Float4x4 *matrix) 

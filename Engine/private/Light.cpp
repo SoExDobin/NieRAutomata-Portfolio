@@ -75,13 +75,12 @@ HRESULT Light::Render(const Shared<Shader>& shader, const Shared<VIBuffer_Rect>&
 	LightCB lightBuffer{};
 	lightBuffer.direction = m_LightDesc.direction;
 	lightBuffer.position = m_LightDesc.position;
-	lightBuffer.diffuse = m_LightDesc.diffuse;
-	lightBuffer.ambient = m_LightDesc.ambient;
-	lightBuffer.specular = m_LightDesc.specular;
+	lightBuffer.diffuse = Srgb_ToLinear(m_LightDesc.diffuse);
+	lightBuffer.ambient = Srgb_ToLinear(m_LightDesc.ambient);
+	lightBuffer.specular = Srgb_ToLinear(m_LightDesc.specular);
 	lightBuffer.range = m_LightDesc.range;
-	// The beam is part of the volumetric light, so Ctrl+F4 turns it off with the sun's shafts.
-	lightBuffer.spot = Float3{ cosf(m_LightDesc.outerCone), cosf(m_LightDesc.innerCone),
-		GAME_INSTANCE->Get_Volumetric() ? m_LightDesc.beam : 0.f };
+	// A spot's beam is in-air light: the froxel volume draws it (Renderer::Render_Volumetric), not this pass.
+	lightBuffer.spot = Float2{ cosf(m_LightDesc.outerCone), cosf(m_LightDesc.innerCone) };
 	if (FAILED(shader->Bind_CBufferData(lightBuffer)))
 		return E_FAIL;
 

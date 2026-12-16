@@ -1,4 +1,6 @@
 #include "EngineShaderDefine.hlsli"
+#include "EngineShaderCommon.hlsli"
+#include "EngineShaderSceneTexture.hlsli"
 #include "EngineShaderVertex.hlsli"
 
 // Effect passes drawn from CPU-built quads in world space (world matrix = identity).
@@ -8,7 +10,6 @@ Texture2D g_EffectMap;      // sprite image, or the beam's core line (306/31)
 Texture2D g_EffectGlowMap;  // beam outer band (104/30)
 Texture2D g_EffectFlowMap;  // beam streak panned along its length (306/5)
 float g_EffectTime;
-Texture2D g_SceneTexture;   // lit screen copied before RENDERGROUP::DISTORTION
 float4 g_EffectColor;       // model effects (VS_Mesh): rgb tint, a opacity; their normals are real normals
 float4 g_EffectGlowColor;   // bullets: the enemy ball's rim
 Texture2D g_BulletPatternMap;   // enemy ball inside: 009/1 fiery mottle, or 009/0 smoke curls (unbreakable)
@@ -91,11 +92,18 @@ float4 PS_Additive(VS_OUT input) : SV_TARGET0
     return float4(color.rgb * color.a * input.tint * input.opacity, 0.f);
 }
 
+// PS_Additive in the linear HDR scene (EmRing, RENDERGROUP::EMISSIVE). PS_Additive itself stays display colour for the
+// WORLDUI draws after PS_Grade (LaserEffect, Em3000Homing).
+float4 PS_AdditiveScene(VS_OUT input) : SV_TARGET0
+{
+    return Node_EffectToLinear(PS_Additive(input));
+}
+
 // Additive with a tiling image (Em3000Ring's fire wall wraps its noise around the ring and scrolls it upward).
 float4 PS_AdditiveWrap(VS_OUT input) : SV_TARGET0
 {
     float4 color = g_EffectMap.Sample(LinearWrapSampler, input.uv);
-    return float4(color.rgb * color.a * input.tint * input.opacity, 0.f);
+    return Node_EffectToLinear(float4(color.rgb * color.a * input.tint * input.opacity, 0.f));
 }
 
 // Heat sizzle in screen space for Em3000's laser and rings (g_EffectMap is the TSN 004/2 normal noise): two layers of
@@ -121,7 +129,7 @@ float SoftBeam_Shape(VS_OUT input, float wobble)
 float4 PS_SoftBeam(VS_OUT input) : SV_TARGET0
 {
     float2 sizzle = Sizzle(input.position.xy);
-    return float4(input.tint * SoftBeam_Shape(input, sizzle.x * 0.25f) * max(1.f + sizzle.y * 0.5f, 0.f), 0.f);
+    return Node_EffectToLinear(float4(input.tint * SoftBeam_Shape(input, sizzle.x * 0.25f) * max(1.f + sizzle.y * 0.5f, 0.f), 0.f));
 }
 
 // The same shape blended over the scene in tint (a colour): the laser's deep-red glow, which added light would turn
@@ -131,7 +139,7 @@ float4 PS_SoftBeamBlend(VS_OUT input) : SV_TARGET0
     float2 sizzle = Sizzle(input.position.xy);
     float alpha = saturate(SoftBeam_Shape(input, sizzle.x * 0.25f) * (1.f + sizzle.y * 0.3f));
     clip(alpha - 0.004f);
-    return float4(input.tint, alpha);
+    return Node_EffectToLinear(float4(input.tint, alpha));
 }
 
 // Em3000's laser and rings in RENDERGROUP::DISTORTION: heat haze around them. g_EffectMap is the TSN 004/2 normal noise,
@@ -146,9 +154,8 @@ float4 PS_RingHaze(VS_OUT input) : SV_TARGET0
     float2 flow = float2(g_EffectTime * 1.3f, -g_EffectTime * 4.f);
     float2 broad = g_EffectMap.Sample(LinearWrapSampler, input.uv * float2(2.f, 1.2f) + flow).xy * 2.f - 1.f;
     float2 fine = g_EffectMap.Sample(LinearWrapSampler, input.uv * 5.f - flow * 1.7f).xy * 2.f - 1.f;
-    uint width, height;
-    g_SceneTexture.GetDimensions(width, height);
-    float2 source = (input.position.xy + (broad + fine * 0.8f) * (0.03f * height) * weight) / float2(width, height);
+    const float height = Node_ScreenSize().y;
+    float2 source = Node_ScreenUV(input.position.xy + (broad + fine * 0.8f) * (0.03f * height) * weight);
     return float4(g_SceneTexture.Sample(LinearClampSampler, source).rgb, saturate(weight * 4.f));
 }
 
@@ -163,21 +170,19 @@ static const float RoarRingCrest = 0.47f;
 float4 PS_RoarRing(VS_OUT input) : SV_TARGET0
 {
     float x = (input.uv.y - RoarRingCrest) * 2.f;
-    float angle = input.uv.x * 6.2831853f;
+    float angle = input.uv.x * TWO_PI;
     float radius = lerp(RoarRingInner, 1.f, input.uv.y) * 0.5f;
     float band = g_EffectMap.Sample(LinearClampSampler, 0.5f + float2(cos(angle), sin(angle)) * radius).a;
     float strength = band * input.tint.r;
     clip(strength - 0.005f);
     float2 grow = float2(ddx(input.uv.y), ddy(input.uv.y));
     float2 outward = grow / max(length(grow), 1e-6f);
-    uint width, height;
-    g_SceneTexture.GetDimensions(width, height);
-    float2 size = float2(width, height);
+    const float height = Node_ScreenSize().y;
     float2 shift = outward * (-x * strength) * (0.04f * height);
     float2 split = outward * strength * (0.012f * height);
-    float r = g_SceneTexture.Sample(LinearClampSampler, (input.position.xy + shift + split) / size).r;
-    float g = g_SceneTexture.Sample(LinearClampSampler, (input.position.xy + shift) / size).g;
-    float b = g_SceneTexture.Sample(LinearClampSampler, (input.position.xy + shift - split) / size).b;
+    float r = g_SceneTexture.Sample(LinearClampSampler, Node_ScreenUV(input.position.xy + shift + split)).r;
+    float g = g_SceneTexture.Sample(LinearClampSampler, Node_ScreenUV(input.position.xy + shift)).g;
+    float b = g_SceneTexture.Sample(LinearClampSampler, Node_ScreenUV(input.position.xy + shift - split)).b;
     return float4(r, g, b, saturate(band * 3.f) * saturate(input.tint.r * 4.f));
 }
 
@@ -185,7 +190,7 @@ float4 PS_RoarRing(VS_OUT input) : SV_TARGET0
 float4 PS_Lightning(VS_OUT input) : SV_TARGET0
 {
     float bolt = g_EffectMap.Sample(LinearClampSampler, input.uv).a;
-    return float4(input.tint * bolt * input.opacity, 0.f);
+    return Node_EffectToLinear(float4(input.tint * bolt * input.opacity, 0.f));
 }
 
 float4 PS_AlphaBlend(VS_OUT input) : SV_TARGET0
@@ -233,9 +238,8 @@ float4 PS_SlashDistortion(VS_OUT input) : SV_TARGET0
     float2 noise = (blotch * 2.5f + grain * 1.5f) * (0.4f + 0.6f * streak);
     float2 normal = base + noise;
     // The shift is a fraction of the screen height so it reads the same at any resolution.
-    uint width, height;
-    g_SceneTexture.GetDimensions(width, height);
-    float2 source = (input.position.xy + normal * (0.1f * height) * strength) / float2(width, height);
+    const float height = Node_ScreenSize().y;
+    float2 source = Node_ScreenUV(input.position.xy + normal * (0.1f * height) * strength);
     float3 scene = g_SceneTexture.Sample(LinearClampSampler, source).rgb;
     float smudge = saturate(length(noise) * strength) * input.tint.g;
     return float4(scene * (1.f - smudge), 1.f);
@@ -319,8 +323,7 @@ float Glass_White(float s, float v, out float key)
 // g_EffectColor.r scales the white, g_EffectColor.g the bending.
 float4 Glass_Shade(GLASS_OUT input)
 {
-    uint width, height;
-    g_SceneTexture.GetDimensions(width, height);
+    const float height = Node_ScreenSize().y;
     float s = input.uv.x;
     float v = input.uv.y;
     float3 n = normalize(input.normal);
@@ -329,16 +332,18 @@ float4 Glass_Shade(GLASS_OUT input)
     bend *= min(1.f, 0.6f / (length(bend) + 1e-4f));
     float2 ripple = g_SlashNormalMap.Sample(LinearWrapSampler, float2(v * 1.5f, s * 5.f + g_EffectTime * 0.5f)).xy * 2.f - 1.f;
     float2 shift = (bend * 0.08f + ripple * 0.015f) * height * g_EffectColor.g * input.opacity;
-    float3 scene = g_SceneTexture.Sample(LinearClampSampler, (input.position.xy + shift) / float2(width, height)).rgb;
+    float3 scene = g_SceneTexture.Sample(LinearClampSampler, Node_ScreenUV(input.position.xy + shift)).rgb;
 
-    float grey = dot(scene, float3(0.299f, 0.587f, 0.114f));
+    float grey = Node_Luminance(scene);
     float sheen = pow(1.f - abs(n.z), 3.f) * 0.25f;
-    float3 glass = lerp(scene, grey.xxx, 0.35f) * 0.9f + 0.05f + sheen;
+    // scene is linear; the lift, sheen and gold were tuned on screen, so they are decoded (Node_SrgbToLinearHdr).
+    float3 glass = lerp(scene, grey.xxx, 0.35f) * 0.9f + Node_SrgbToLinearHdr((0.05f + sheen).xxx);
     float key;
-    glass = lerp(glass, lerp(1.f, GlassGold, 0.2f), saturate(Glass_White(s, v, key) * g_EffectColor.r));
+    glass = lerp(glass, Node_SrgbToLinearHdr(lerp(1.f, GlassGold, 0.2f)), saturate(Glass_White(s, v, key) * g_EffectColor.r));
 
     float worn = key + 0.05f - g_EffectColor.b * 1.05f;     // > 0 where glass is left
-    glass = lerp(glass, lerp(1.f, GlassGold, 0.6f), saturate(1.f - worn / 0.1f) * saturate(g_EffectColor.b * 20.f) * 0.8f);
+    glass = lerp(glass, Node_SrgbToLinearHdr(lerp(1.f, GlassGold, 0.6f)),
+        saturate(1.f - worn / 0.1f) * saturate(g_EffectColor.b * 20.f) * 0.8f);
     float edge = saturate(v / 0.05f) * saturate((1.f - v) / 0.02f);
     return float4(glass, edge * saturate(worn / 0.04f));
 }
@@ -358,8 +363,8 @@ float4 PS_GlassGlow(GLASS_OUT input) : SV_TARGET0
 {
     float s = input.uv.x;
     float v = saturate(input.uv.y);
-    float glow = sqrt(sin(3.14159265f * v)) * (0.3f + 0.7f * smoothstep(0.4f, 0.9f, v)) * (0.6f + 0.4f * Glass_Cluster(s, v));
-    return float4(lerp(1.f, GlassGold, 0.45f) * glow * glow * g_EffectColor.r * saturate(input.opacity), 0.f);
+    float glow = sqrt(sin(PI * v)) * (0.3f + 0.7f * smoothstep(0.4f, 0.9f, v)) * (0.6f + 0.4f * Glass_Cluster(s, v));
+    return Node_EffectToLinear(float4(lerp(1.f, GlassGold, 0.45f) * glow * glow * g_EffectColor.r * saturate(input.opacity), 0.f));
 }
 
 // The slash crescents of coreeff 007 on the wave mesh, projected from object XZ (the U's half circle about the origin,
@@ -399,7 +404,7 @@ float4 PS_SlashArc(ARC_OUT input) : SV_TARGET0
     float haze = g_SlashArcMap2.Sample(LinearClampSampler, input.uv).a * 0.15f;
     // Angle with its seam pointing down the image, where neither torn arc reaches.
     float2 d = float2(input.uv.x - 0.5f, 0.5f - input.uv.y);
-    float2 polar = float2(atan2(-d.x, d.y) / 6.2831853f, length(d));
+    float2 polar = float2(atan2(-d.x, d.y) / TWO_PI, length(d));
     float seed = g_SlashArc.w;
     float2 noise = g_SlashNormalMap.Sample(LinearWrapSampler, polar * float2(2.f, 3.f) + float2(seed, seed * 0.7f)).xy;
     float key = saturate((dot(noise, float2(0.6f, 0.4f)) - 0.5f) * 2.2f + 0.5f);
@@ -413,13 +418,12 @@ float4 PS_SlashArc(ARC_OUT input) : SV_TARGET0
     float alpha = saturate(max(max(sheet, edge), haze) * input.opacity);
     clip(alpha - 0.004f);
 
-    uint width, height;
-    g_SceneTexture.GetDimensions(width, height);
+    const float height = Node_ScreenSize().y;
     float2 shift = (noise * 2.f - 1.f) * (0.03f * height) * g_EffectColor.r * sheet;
-    float3 scene = g_SceneTexture.Sample(LinearClampSampler, (input.position.xy + shift) / float2(width, height)).rgb;
-    float3 color = scene * (1.f - sheet * g_EffectColor.g * (1.f - soft) - haze) +
+    float3 scene = g_SceneTexture.Sample(LinearClampSampler, Node_ScreenUV(input.position.xy + shift)).rgb;
+    float3 color = scene * (1.f - sheet * g_EffectColor.g * (1.f - soft) - haze) + Node_SrgbToLinearHdr(
         float3(0.85f, 0.74f, 0.6f) * sheet * soft * 0.35f +
-        float3(1.f, 1.f, 0.97f) * saturate(edge + crack) * g_EffectColor.b;
+        float3(1.f, 1.f, 0.97f) * saturate(edge + crack) * g_EffectColor.b);
     return float4(color, alpha);
 }
 
@@ -432,11 +436,11 @@ float4 PS_SlashArcLine(ARC_OUT input) : SV_TARGET0
     float lines = g_SlashArcLineMap.Sample(LinearClampSampler, 0.5f + c * 0.74f).a +
         0.6f * g_SlashArcLineMap.Sample(LinearClampSampler, 0.5f + c * 0.78f).a +
         0.45f * g_SlashArcLineMap.Sample(LinearClampSampler, 0.5f + c * 0.7f).a;
-    float2 polar = float2(atan2(-c.x, -c.y) / 6.2831853f, length(c));
+    float2 polar = float2(atan2(-c.x, -c.y) / TWO_PI, length(c));
     float shimmer = g_SlashNormalMap.Sample(LinearWrapSampler, polar * float2(3.f, 4.f) + float2(g_EffectTime * 0.6f, 0.f)).x;
     float haze = g_SlashArcMap2.Sample(LinearClampSampler, 0.5f + c * 0.8f).a * (0.5f + shimmer) * g_SlashArc.y;
     float3 light = float3(1.f, 1.f, 0.97f) * lines * g_EffectColor.r + lerp(float3(0.85f, 0.9f, 1.f), GlassGold, 0.25f) * haze;
-    return float4(light * saturate(input.opacity), 0.f);
+    return Node_EffectToLinear(float4(light * saturate(input.opacity), 0.f));
 }
 
 // Bullets: coreeff images laid over the candy sphere (radius about 1 about its origin) as a sprite facing the camera.
@@ -709,5 +713,13 @@ technique11 DefaultTechnique
         SetBlendState(BS_Additive, float4(0.f, 0.f, 0.f, 0.f), 0xffffffff);
         VertexShader = compile vs_5_0 VS_BulletGlow();
         PixelShader = compile ps_5_0 PS_BulletGlow();
+    }
+    pass AdditiveScene
+    {
+        SetRasterizerState(RS_CullNone);
+        SetDepthStencilState(DSS_TestNoWrite, 0);
+        SetBlendState(BS_Additive, float4(0.f, 0.f, 0.f, 0.f), 0xffffffff);
+        VertexShader = compile vs_5_0 VS_Main();
+        PixelShader = compile ps_5_0 PS_AdditiveScene();
     }
 }

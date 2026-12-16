@@ -288,6 +288,14 @@ HRESULT Game::Draw_NoClearing() const {
     UINT count = 1;
     m_GraphicDevice->Get_Context()->RSGetViewports(&count, &viewport);
     const uint32 screenIndex = m_GraphicDevice->Get_ActiveScreen();
+    /* 프레임의 첫 View 앞에서 환경 프로브 면을 하나 그린다(필요할 때만). 면 크기의 View 렌더 타깃을 따로 두고,
+       끝나면 Renderer가 카메라·렌더 타깃·뷰포트를 되돌린다. */
+    if (m_Renderer->Begin_EnvironmentFace())
+    {
+        if (SUCCEEDED(m_RenderTargetManager->Prepare_View(ENVIRONMENT_VIEW_INDEX, ENVIRONMENT_CAPTURE_SIZE, ENVIRONMENT_CAPTURE_SIZE)))
+            m_Renderer->Draw_NoClearing(ENVIRONMENT_VIEW_INDEX);
+        m_Renderer->End_EnvironmentFace();
+    }
     if (FAILED(m_RenderTargetManager->Prepare_View(screenIndex,
         static_cast<uint32>(viewport.Width), static_cast<uint32>(viewport.Height))))
         return E_FAIL;
@@ -587,6 +595,11 @@ HRESULT Game::Load_Shader(uint32 levIndex, const tChar* shaderFilePath) const
     return m_ResourceManager->Load_Shader(levIndex, shaderFilePath);
 }
 
+HRESULT Game::Bind_NoiseTextures(const Shared<Shader>& shader) const
+{
+    return m_ResourceManager->Bind_NoiseTextures(shader);
+}
+
 Shared<Shader> Game::Get_Shader(uint32 levIndex, const tChar* shaderFilePath) const
 {
     return m_ResourceManager->Get_Shader(levIndex, shaderFilePath);
@@ -707,6 +720,10 @@ Bool Game::Toggle_CascadeDebug() const { return m_Renderer->Toggle_CascadeDebug(
 
 Bool Game::Get_CascadeDebug() const { return m_Renderer->Get_CascadeDebug(); }
 
+Bool Game::Toggle_IBL() const { return m_Renderer->Toggle_IBL(); }
+
+Bool Game::Get_IBL() const { return m_Renderer->Get_IBL(); }
+
 Bool Game::Toggle_Instancing() const { return m_Renderer->Toggle_Instancing(); }
 
 Bool Game::Get_Instancing() const { return m_Renderer->Get_Instancing(); }
@@ -776,6 +793,9 @@ const LIGHT_DESC *Game::Get_LightDesc(uint32 index) const {
 
 const LIGHT_DESC *Game::Find_ActiveLight(LIGHT type) const {
   return m_LightManager->Find_ActiveLight(type);
+}
+uint32 Game::Collect_Beams(const LIGHT_DESC **lights, uint32 capacity) const {
+  return m_LightManager->Collect_Beams(lights, capacity);
 }
 HRESULT Game::Add_Light(const Shared<Light>& light) const {
   return m_LightManager->Add_Light(light);
@@ -1337,6 +1357,16 @@ HRESULT Game::Copy_BoundRenderTarget(const wstring& renderTargetTag) const
     return m_RenderTargetManager->Copy_BoundTarget(renderTargetTag);
 }
 
+HRESULT Game::Begin_SceneRenderTarget(const wstring& renderTargetTag) const
+{
+    return m_RenderTargetManager->Begin_SceneTarget(renderTargetTag);
+}
+
+HRESULT Game::End_SceneRenderTarget() const
+{
+    return m_RenderTargetManager->End_SceneTarget();
+}
+
 
 Shared<GameObject> Game::Instantiate_GameObjectPrototype(
 	const Shared<GameObject>& prototype, uint32 levIndex, void* arg,
@@ -1608,16 +1638,6 @@ Float Game::Get_FrameCascadeMs(uint32 cascade) const
 uint32 Game::Get_FrameShadowBakes() const
 {
     return m_Renderer->Get_FrameShadowBakes();
-}
-
-HRESULT Game::Ready_RenderTarget_Debug(const wstring& renderTargetTag, Float x, Float y, Float sizeX, Float sizeY) const
-{
-    return m_RenderTargetManager->Ready_RenderTarget_Debug(renderTargetTag, x, y, sizeX, sizeY);
-}
-
-HRESULT Game::Render_RenderTarget_Debug(const Shared<class VIBuffer_Rect>& buffer, const Shared<class Shader>& shader, const wstring& multiRenderTargetTag) const
-{
-    return m_RenderTargetManager->Render_RenderTarget_Debug(buffer, shader, multiRenderTargetTag);
 }
 
 #endif

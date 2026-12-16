@@ -191,6 +191,8 @@ public: /* For ResourceManager */
     Shared<Shader> Get_Shader(uint32 levIndex, const tChar* shaderFilePath) const;
     // Registered shader tags of a level (vertex tag, or vertex tag + "_" + file variant), sorted.
     vector<wstring> Get_ShaderTags(uint32 levIndex) const;
+    // Engine noise textures (g_NoiseTexture2D/3D) into a shader that ResourceManager did not load (Renderer's own).
+    HRESULT Bind_NoiseTextures(const Shared<Shader>& shader) const;
 
     HRESULT Load_Texture(uint32 levIndex, const tChar* textureFilePath, uint32 numSRVs, const wstring& descriptionTag, Bool allowMissing = false) const;
     const Texture::TEXTURE_DESC* Get_TextureDesc(uint32 levIndex, const wstring& descriptionTag) const;
@@ -237,6 +239,9 @@ public: /* For Renderer */
     void Set_VolumetricParams(const Vector3& params) const;
     Bool Toggle_CascadeDebug() const;
     Bool Get_CascadeDebug() const;
+    // Ctrl+F9 IBL(환경 프로브) 켬/끔. 끄면 상수 환경광과 해석식 환경 반사로 돌아간다.
+    Bool Toggle_IBL() const;
+    Bool Get_IBL() const;
     Bool Toggle_Instancing() const;
     Bool Get_Instancing() const;
     Bool Toggle_Occlusion() const;
@@ -268,6 +273,7 @@ public: /* For Pipeline */
 public: /* For.LightManager */
     const LIGHT_DESC *Get_LightDesc(uint32 index) const;
     const LIGHT_DESC *Find_ActiveLight(LIGHT type) const;
+    uint32 Collect_Beams(const LIGHT_DESC **lights, uint32 capacity) const;
     HRESULT Add_Light(const Shared<class Light>& light) const;
     HRESULT Remove_Light(const Shared<class Light>& light) const;
     HRESULT Render_Lights(const Shared<class Shader>& shader, const Shared<class VIBuffer_Rect>& buffer) const;
@@ -368,6 +374,8 @@ public:
     HRESULT End_MultiRenderTarget() const;
     HRESULT Bind_RenderTarget_ShaderResource(const Shared<class Shader>& shader, const Char* constantName, const wstring& renderTargetTag) const;
     HRESULT Copy_BoundRenderTarget(const wstring& renderTargetTag) const;
+    HRESULT Begin_SceneRenderTarget(const wstring& renderTargetTag) const;
+    HRESULT End_SceneRenderTarget() const;
 
 public: /* Prototype & Instantiate Facade */
     template <typename T>
@@ -490,8 +498,6 @@ public:
     uint32 Get_FrameCascadeDraws(uint32 cascade) const;
     Float Get_FrameCascadeMs(uint32 cascade) const;
     uint32 Get_FrameShadowBakes() const;
-    HRESULT Ready_RenderTarget_Debug(const wstring& renderTargetTag, Float x, Float y, Float sizeX, Float sizeY) const;
-	HRESULT Render_RenderTarget_Debug(const Shared<class VIBuffer_Rect>& buffer, const Shared<class Shader>& shader, const wstring& multiRenderTargetTag) const;
 
 #endif
 

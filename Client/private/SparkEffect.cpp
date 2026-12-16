@@ -353,7 +353,7 @@ HRESULT SparkEffect::Render()
 			FAILED(m_Shader->Bind_RawValue("g_SprayLook", &look, sizeof(Vector4))) ||
 			FAILED(m_Shader->Bind_RawValue("g_SprayCount", &m_Spray.count, sizeof(uint32))) ||
 			FAILED(m_Shader->Bind_RawValue("g_QuadTint", &SprayTint, sizeof(Vector4))) ||
-			FAILED(m_Shader->Begin("Spray")) ||
+			FAILED(m_Shader->Begin("SprayScene")) ||
 			FAILED(m_Buffer->Bind_Resources()) ||
 			FAILED(m_Buffer->Render(m_Spray.count)))
 			return E_FAIL;

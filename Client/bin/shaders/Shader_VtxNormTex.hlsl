@@ -19,6 +19,7 @@ PS_GBUFFER_OUT PS_Main(VS_OUT input)
 {
     float4 albedo = g_DiffuseTexture.Sample(LinearWrapSampler, input.texcoord);
     if (albedo.a < 0.1f) discard;
+    albedo.rgb = Node_SrgbToLinear(albedo.rgb);   // a tag texture (UNORM view), sRGB colour; the G-buffer is linear
     // Terrain has no mask texture: it writes the default surface.
     return Node_WriteGBuffer(Node_DefaultSurface(albedo, input.normal, input.position.z));
 }

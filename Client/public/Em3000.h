@@ -102,7 +102,6 @@ public:
 	const TRANSFORM_FRAME& Get_BodyModelTransform() const;
 	void TakeDamage(const DAMAGE_INFO& dmgInfo) override;
 	Bool Deflects(const Shared<GameObject>& hitPart) const override;
-	Bool Pushes_PlayerOnContact() const override { return false; }
 	void OnDeath() override;
 
 public:
@@ -190,7 +189,7 @@ private:
 	Float m_StageSpotInner{ 7.f };
 	Float m_StageSpotOuter{ 12.f };
 	Float m_StageSpotRange{ 40.f };
-	Float m_StageSpotBeam{ 0.02f };
+	Float m_StageSpotBeam{ 0.08f };		// 1/m; x4 from 0.02 when HG became normalized (x pi / 4 pi), same image
 
 public:
 	static Shared<Em3000> Create(const ComPtr<ID3D11Device>& device, const ComPtr<ID3D11DeviceContext>& context);

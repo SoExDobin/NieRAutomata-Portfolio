@@ -436,7 +436,7 @@ void EmRing::Late_Update(Float timeDelta)
 				const Float size = puff.size * (0.5f + 0.5f * std::min(t * 3.f, 1.f));
 				const uint32 puffFirst = used;
 				facing(m_Center + puff.offset + Vector3{ 0.f, size * 0.4f + puff.rise * age, 0.f }, size, puff.roll, FlameTint, 1.f);
-				Add_Draw("Additive", 0, puffFirst, used, true, m_FlameImages[frame]);
+				Add_Draw("AdditiveScene", 0, puffFirst, used, true, m_FlameImages[frame]);
 			}
 		}
 
@@ -465,7 +465,7 @@ void EmRing::Late_Update(Float timeDelta)
 			{
 				const uint32 flashFirst = used;
 				facing(center, layer.size, layer.roll, m_Desc.tint * (FlashBrightness * layer.brightness), fade);
-				Add_Draw("Additive", 0, flashFirst, used, true, m_FlareImages[layer.image]);
+				Add_Draw("AdditiveScene", 0, flashFirst, used, true, m_FlareImages[layer.image]);
 			}
 		}
 	}

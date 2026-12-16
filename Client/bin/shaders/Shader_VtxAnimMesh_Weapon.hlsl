@@ -46,14 +46,13 @@ PS_GBUFFER_OUT PS_Weapon(VS_OUT input)
 
     const float4 mask = Node_MaterialMaskOrDefault(uv);
     const float3 separated = Node_InvertGreen(mask.rgb);
-    Node_MultiplyCavity(albedo.rgb, separated.b);
 
     float3 normal = Node_MaterialNormal(uv, input.normal, input.tangent);
     normal = Node_AddDetailNormal(normal, uv, mask.a, input.normal, input.tangent);
 
     SurfaceData surface = Node_DefaultSurface(albedo, normal, input.position.z);
     Node_ApplyMetalRoughness(surface, separated);
-    surface.ao = 1.f;                  // B is already multiplied into the albedo
+    Node_ApplyMaterialAO(surface, separated.b);
     Node_ApplyMaterialParameters(surface);
     return Node_WriteGBuffer(surface);
 }

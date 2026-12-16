@@ -46,6 +46,8 @@ public:
     uint32 Get_NumPasses() const { return m_NumPasses; }
     HRESULT Clear_MaterialSlots(const vector<string>& slots);
     HRESULT Bind_SRV(const Char* constantName, const ComPtr<ID3D11ShaderResourceView> &srv);
+    // RWTexture variable of a compute pass. The caller unbinds the view from the CS stage after Dispatch.
+    HRESULT Bind_UAV(const Char* constantName, const ComPtr<ID3D11UnorderedAccessView>& uav);
     HRESULT Bind_Matrix(const Char* constantName, const Float4x4 *matrix);
     HRESULT Bind_Matrices(const Char* constantName, const Float4x4* matrices, uint32 numMatrices);
     HRESULT Bind_RawValue(const Char* constantName, const void* data, uint32 length);

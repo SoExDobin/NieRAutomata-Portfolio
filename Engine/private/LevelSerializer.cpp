@@ -325,6 +325,8 @@ HRESULT LevelSerializer::SerializeDocument(uint32 levIndex, const wstring& fileP
 	vector<Shared<GameObject>> objects;
 	unordered_set<ObjectGuid, GuidHash> serializedGuids;
 	unordered_set<const GameObject*> levelObjects;
+	levelObjects.reserve(allObjects.size());
+	serializedGuids.reserve(allObjects.size());
 	for (const auto& [instanceID, object] : allObjects)
 		if (object && !object->Is_Destroy())
 			levelObjects.emplace(object.get());
@@ -619,6 +621,12 @@ HRESULT LevelSerializer::DeSerializeDocument(const wstring& filePath, uint32 tar
 	unordered_map<ObjectGuid, string, GuidHash> objectKeys;
 	unordered_map<ObjectGuid, ObjectGuid, GuidHash> parentByChild;
 	unordered_map<ObjectGuid, vector<ObjectGuid>, GuidHash> childrenByParent;
+	// 문서의 오브젝트 수를 미리 알므로 그만큼 버킷을 잡아 큰 레벨을 읽는 동안 재해시하지 않는다.
+	const size_t documentObjectCount = root["objects"].size();
+	documentObjectGuids.reserve(documentObjectCount);
+	objectKeys.reserve(documentObjectCount);
+	parentByChild.reserve(documentObjectCount);
+	childrenByParent.reserve(documentObjectCount);
 	for (auto objectIt = root["objects"].begin(); objectIt != root["objects"].end(); ++objectIt)
 	{
 		const string objectGuidText = objectIt.key();
@@ -753,6 +761,7 @@ HRESULT LevelSerializer::DeSerializeDocument(const wstring& filePath, uint32 tar
 		return E_FAIL;
 
 	unordered_map<ObjectGuid, Shared<GameObject>, GuidHash> objectGuidMap;
+	objectGuidMap.reserve(documentObjectCount);
 	vector<Shared<GameObject>> createdRoots;
 	Bool deserializeFailed = false;
 	struct ObjectData {

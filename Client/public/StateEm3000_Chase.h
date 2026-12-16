@@ -23,7 +23,7 @@ private:
 
 	static constexpr Double VoiceMinWait = 2.5;
 	static constexpr Double VoiceMaxWait = 4.5;
-	// Inside StompRange it stomps on half its rolls; a miss keeps it after the player until the next roll.
+	// Between StompSureRange and StompRange it stomps on half its rolls; a miss keeps it after the player until the next roll.
 	static constexpr Double StompChance = 0.5;
 	static constexpr Float StompRetryTime = 1.f;
 

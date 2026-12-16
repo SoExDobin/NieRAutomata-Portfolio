@@ -21,7 +21,156 @@ HRESULT ResourceManager::Initialize_Prototype(uint32 levCount)
     m_SRVs.resize(m_LevelCount);
     m_Models.resize(m_LevelCount);
 
+    if (FAILED(Create_NoiseTextures()))
+    {
+        LOG_ERROR(L"Failed to Initialize ResourceManager: engine noise textures");
+        return E_FAIL;
+    }
+
 	return EngineManager::Initialize_Prototype();
+}
+
+namespace
+{
+    // CPU copies of Node_PCG / Node_PCG2D / Node_UintToUnit in EngineShaderNoise.hlsli.
+    uint32 Noise_PCG(uint32 v)
+    {
+        const uint32 state = v * 747796405u + 2891336453u;
+        const uint32 word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+        return (word >> 22u) ^ word;
+    }
+
+    uint32 Noise_PCG2D(uint32 x, uint32 y)
+    {
+        x = x * 1664525u + 1013904223u;
+        y = y * 1664525u + 1013904223u;
+        x += y * 1664525u;
+        y += x * 1664525u;
+        x ^= x >> 16u;
+        y ^= y >> 16u;
+        x += y * 1664525u;
+        y += x * 1664525u;
+        return x ^ (x >> 16u);
+    }
+
+    Float Noise_Unit(uint32 v) { return static_cast<Float>(v >> 8u) * (1.f / 16777216.f); }
+
+    // Hash of a lattice cell wrapped to the period; the seed keeps channels and octaves apart.
+    Float Noise_Cell(int32 x, int32 y, int32 z, int32 period, uint32 seed)
+    {
+        const auto wrap = [period](int32 v) { return static_cast<uint32>(((v % period) + period) % period); };
+        return Noise_Unit(Noise_PCG(Noise_PCG2D(wrap(x), wrap(y)) + Noise_PCG(wrap(z) + seed)));
+    }
+
+    Float Noise_Fade(Float t) { return t * t * (3.f - 2.f * t); }
+
+    // Value noise that tiles every period cells; p is in cells. pz = 0 gives the 2D noise.
+    Float Noise_Value(Float px, Float py, Float pz, int32 period, uint32 seed)
+    {
+        const Float fx = floorf(px), fy = floorf(py), fz = floorf(pz);
+        const int32 x = static_cast<int32>(fx), y = static_cast<int32>(fy), z = static_cast<int32>(fz);
+        const Float tx = Noise_Fade(px - fx), ty = Noise_Fade(py - fy), tz = Noise_Fade(pz - fz);
+        const auto mix = [](Float a, Float b, Float t) { return a + (b - a) * t; };
+        const auto plane = [&](int32 cz)
+        {
+            return mix(mix(Noise_Cell(x, y, cz, period, seed), Noise_Cell(x + 1, y, cz, period, seed), tx),
+                       mix(Noise_Cell(x, y + 1, cz, period, seed), Noise_Cell(x + 1, y + 1, cz, period, seed), tx), ty);
+        };
+        return 0.f == tz ? plane(z) : mix(plane(z), plane(z + 1), tz);
+    }
+
+    // Normalized fBm in 0..1. Octave i has period basePeriod * 2^i cells, so every octave tiles with the texture.
+    Float Noise_FBM(Float u, Float v, Float w, int32 basePeriod, uint32 octaves, uint32 seed)
+    {
+        Float sum = 0.f, amplitude = 1.f, total = 0.f;
+        for (uint32 i = 0; i < octaves; ++i)
+        {
+            const int32 period = basePeriod << i;
+            sum += amplitude * Noise_Value(u * period, v * period, w * period, period, seed + i);
+            total += amplitude;
+            amplitude *= 0.5f;
+        }
+        return sum / total;
+    }
+
+    // Worley F1: distance in cells to the nearest of one jittered point per cell, tiling every period cells.
+    Float Noise_Worley(Float u, Float v, int32 period, uint32 seed)
+    {
+        const Float px = u * period, py = v * period;
+        const int32 x = static_cast<int32>(floorf(px)), y = static_cast<int32>(floorf(py));
+        Float best = 2.f;
+        for (int32 j = -1; j <= 1; ++j)
+            for (int32 i = -1; i <= 1; ++i)
+            {
+                const Float dx = static_cast<Float>(x + i) + Noise_Cell(x + i, y + j, 0, period, seed) - px;
+                const Float dy = static_cast<Float>(y + j) + Noise_Cell(x + i, y + j, 0, period, seed + 1u) - py;
+                best = std::min(best, sqrtf(dx * dx + dy * dy));
+            }
+        return std::min(best, 1.f);
+    }
+
+    uint8 Noise_Byte(Float v) { return static_cast<uint8>(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); }
+}
+
+HRESULT ResourceManager::Create_NoiseTextures()
+{
+    // Texel centres sit at (i + 0.5) / size, so with wrap sampling the last texel blends into the first.
+    constexpr uint32 Size2D = 256;
+    vector<uint8> texels(Size2D * Size2D * 4);
+    for (uint32 y = 0; y < Size2D; ++y)
+        for (uint32 x = 0; x < Size2D; ++x)
+        {
+            const Float u = (x + 0.5f) / Size2D, v = (y + 0.5f) / Size2D;
+            uint8* texel = &texels[(y * Size2D + x) * 4];
+            texel[0] = Noise_Byte(Noise_Value(u * 16.f, v * 16.f, 0.f, 16, 0x100u));
+            texel[1] = Noise_Byte(Noise_FBM(u, v, 0.f, 8, 5, 0x200u));
+            texel[2] = Noise_Byte(Noise_Worley(u, v, 8, 0x300u));
+            texel[3] = Noise_Byte(Noise_Unit(Noise_PCG(Noise_PCG2D(x, y) + 0x400u)));
+        }
+
+    D3D11_TEXTURE2D_DESC desc2D{};
+    desc2D.Width = desc2D.Height = Size2D;
+    desc2D.MipLevels = desc2D.ArraySize = 1;
+    desc2D.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc2D.SampleDesc.Count = 1;
+    desc2D.Usage = D3D11_USAGE_IMMUTABLE;
+    desc2D.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    const D3D11_SUBRESOURCE_DATA data2D{ texels.data(), Size2D * 4, 0 };
+    ComPtr<ID3D11Texture2D> texture2D;
+    if (FAILED(m_Device->CreateTexture2D(&desc2D, &data2D, texture2D.GetAddressOf())) ||
+        FAILED(m_Device->CreateShaderResourceView(texture2D.Get(), nullptr, m_NoiseTexture2D.GetAddressOf())))
+        return E_FAIL;
+
+    constexpr uint32 Size3D = 64;
+    vector<uint8> voxels(Size3D * Size3D * Size3D);
+    for (uint32 z = 0; z < Size3D; ++z)
+        for (uint32 y = 0; y < Size3D; ++y)
+            for (uint32 x = 0; x < Size3D; ++x)
+                voxels[(z * Size3D + y) * Size3D + x] = Noise_Byte(
+                    Noise_FBM((x + 0.5f) / Size3D, (y + 0.5f) / Size3D, (z + 0.5f) / Size3D, 4, 4, 0x500u));
+
+    D3D11_TEXTURE3D_DESC desc3D{};
+    desc3D.Width = desc3D.Height = desc3D.Depth = Size3D;
+    desc3D.MipLevels = 1;
+    desc3D.Format = DXGI_FORMAT_R8_UNORM;
+    desc3D.Usage = D3D11_USAGE_IMMUTABLE;
+    desc3D.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    const D3D11_SUBRESOURCE_DATA data3D{ voxels.data(), Size3D, Size3D * Size3D };
+    ComPtr<ID3D11Texture3D> texture3D;
+    if (FAILED(m_Device->CreateTexture3D(&desc3D, &data3D, texture3D.GetAddressOf())) ||
+        FAILED(m_Device->CreateShaderResourceView(texture3D.Get(), nullptr, m_NoiseTexture3D.GetAddressOf())))
+        return E_FAIL;
+
+    return S_OK;
+}
+
+HRESULT ResourceManager::Bind_NoiseTextures(const Shared<Shader>& shader) const
+{
+    if (shader->Has_SRV(NoiseMap2D) && FAILED(shader->Bind_SRV(NoiseMap2D, m_NoiseTexture2D)))
+        return E_FAIL;
+    if (shader->Has_SRV(NoiseMap3D) && FAILED(shader->Bind_SRV(NoiseMap3D, m_NoiseTexture3D)))
+        return E_FAIL;
+    return S_OK;
 }
 
 void ResourceManager::On_Destroy()
@@ -195,6 +344,12 @@ HRESULT ResourceManager::Load_Shader(uint32 levIndex, const tChar* shaderPath, c
     if (nullptr == shader)
     {
         LOG_ERROR(L"Failed to Create Shader Resource. Path : {}", shaderPath);
+        return E_FAIL;
+    }
+    // Clones share the Effect, so binding the prototype once serves every clone.
+    if (FAILED(Bind_NoiseTextures(shader)))
+    {
+        LOG_ERROR(L"Failed to bind engine noise textures. Path : {}", shaderPath);
         return E_FAIL;
     }
 

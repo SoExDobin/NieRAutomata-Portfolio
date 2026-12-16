@@ -47,9 +47,11 @@ private:
 
 public:
 	/* Texture files are shared: every material naming the same file (a tile model, its _LOD model and their
-	   presets all point at the tile's Textures folder) gets the same SRV, so each file is uploaded once. */
+	   presets all point at the tile's Textures folder) gets the same SRV, so each file is uploaded once.
+	   srgb: a colour slot (albedo). The SRV gets an _SRGB format so sampling returns linear colour; data maps
+	   (normal, mask, glow mask) stay UNORM. The flag is part of the cache key. */
 	static HRESULT Load_SharedTexture(ID3D11Device* device, const filesystem::path& path,
-		ComPtr<ID3D11ShaderResourceView>& outSRV);
+		ComPtr<ID3D11ShaderResourceView>& outSRV, Bool srgb);
 	// Drops cached textures no material holds any more (level unload), or every entry (shutdown).
 	static void Release_TextureCache(Bool releaseAll);
 

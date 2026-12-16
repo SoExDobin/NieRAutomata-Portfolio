@@ -1,6 +1,7 @@
 #include "EngineShaderDefine.hlsli"
 #include "EngineShaderMaterial.hlsli"
 #include "EngineShaderMaterialTexture.hlsli"
+#include "EngineShaderNoise.hlsli"
 #include "EngineShaderVertex.hlsli"
 
 // Player texture slot beyond the engine's (pl0000.json "textures" keys; g_DetailNormalMap is an engine slot).
@@ -49,7 +50,8 @@ PS_GBUFFER_OUT PS_Main(VS_OUT input)
 }
 
 // PL_PBS - W_PBS (PBS00_XXXXX)
-//   Albedo x MaskMap.B -> Base Color, MaskMap -> Invert Green -> R Metallic, G Roughness
+//   Albedo -> Base Color, MaskMap -> Invert Green -> R Metallic, G Roughness, B material AO (RT_MATERIAL.b; the
+//   .blend multiplies B into Base Color, the game packs it as occlusion: Node_ApplyMaterialAO)
 //   NormalMap + DetailNormalMap(x g_DetailNormalTile) x MaskMap.A x g_DetailNormalWeight -> Normal
 //   The .blend reads this mask as sRGB, so the preset sets maskSrgb (Node_MaterialMask decodes RGB).
 //   Weapons use the same PBS00 graph in Shader_VtxAnimMesh_Weapon.hlsl (pass WP_PBS).
@@ -62,14 +64,13 @@ PS_GBUFFER_OUT PS_PBS(VS_OUT input)
 
     const float4 mask = Node_MaterialMaskOrDefault(uv);
     const float3 separated = Node_InvertGreen(mask.rgb);
-    Node_MultiplyCavity(albedo.rgb, separated.b);
 
     float3 normal = Node_MaterialNormal(uv, input.normal, input.tangent);
     normal = Node_AddDetailNormal(normal, uv, mask.a, input.normal, input.tangent);
 
     SurfaceData surface = Node_DefaultSurface(albedo, normal, input.position.z);
     Node_ApplyMetalRoughness(surface, separated);
-    surface.ao = 1.f;                  // B is already multiplied into the albedo
+    Node_ApplyMaterialAO(surface, separated.b);
     Node_ApplyMaterialParameters(surface);
     return Node_WriteGBuffer(surface);
 }
@@ -192,9 +193,9 @@ float4 PS_Ghost(VS_OUT input) : SV_TARGET0
     Node_OpacityClip(albedo.a);
     const float alpha = saturate(albedo.a * g_GhostColor.a * g_GhostAlpha);
     clip(alpha - 0.01f);
-    const float detail = dot(albedo.rgb, float3(0.299f, 0.587f, 0.114f));
+    const float detail = Node_Luminance(albedo.rgb);
     const float3 color = g_GhostColor.rgb * lerp(0.85f, 1.f, saturate(detail));
-    return float4(color, alpha);
+    return Node_EffectToLinear(float4(color, alpha));
 }
 
 // Shatter: a dying machine (Em0010Body::Begin_Shatter) breaks into its parts. The pose is frozen and every
@@ -214,21 +215,6 @@ static const float ShatterEdgeWidth = 0.05f;    // noise above the line that glo
 static const float3 ShatterEdgeColor = float3(1.f, 0.6f, 0.25f);
 static const float ShatterGroundOffset = 1.f;  // g_ShatterCenter is this far above the feet
 static const float ShatterFriction = 6.f;      // m/s^2 slowing a landed part's slide
-
-float Shatter_Hash(uint n)
-{
-    n = (n << 13u) ^ n;
-    n = n * (n * n * 15731u + 789221u) + 1376312589u;
-    return float(n & 0x7fffffffu) / 2147483647.f;
-}
-
-// Rotation of v about a unit axis (Rodrigues).
-float3 Shatter_Rotate(float3 v, float3 axis, float angle)
-{
-    float s, c;
-    sincos(angle, s, c);
-    return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.f - c);
-}
 
 struct VS_SHATTER_OUT
 {
@@ -279,7 +265,7 @@ void GS_Shatter(triangle VS_SHATTER_OUT input[3], inout TriangleStream<GS_SHATTE
     const float3 pivot = mul(mul(float4(g_PartCenters[part].xyz, 1.f), g_BoneMatrices[part]), g_WorldMatrix).xyz;
 
     const uint seed = (g_ShatterSeed * 512u + part) * 3u;
-    const float3 random = float3(Shatter_Hash(seed), Shatter_Hash(seed + 1u), Shatter_Hash(seed + 2u));
+    const float3 random = float3(Node_HashUint(seed), Node_HashUint(seed + 1u), Node_HashUint(seed + 2u));
 
     const float t = g_ShatterTime;
     float3 outward = pivot - g_ShatterCenter;
@@ -310,10 +296,10 @@ void GS_Shatter(triangle VS_SHATTER_OUT input[3], inout TriangleStream<GS_SHATTE
     for (uint i = 0; i < 3; ++i)
     {
         GS_SHATTER_OUT output;
-        const float3 world = pivot + offset + Shatter_Rotate(input[i].position - pivot, axis, angle);
+        const float3 world = pivot + offset + Node_RotateAxis(input[i].position - pivot, axis, angle);
         output.position = mul(float4(world, 1.f), viewProj);
-        output.normal = normalize(Shatter_Rotate(input[i].normal, axis, angle));
-        output.tangent = normalize(Shatter_Rotate(input[i].tangent, axis, angle));
+        output.normal = normalize(Node_RotateAxis(input[i].normal, axis, angle));
+        output.tangent = normalize(Node_RotateAxis(input[i].tangent, axis, angle));
         output.texcoord = input[i].texcoord;
         output.dissolve = dissolve;
         stream.Append(output);
@@ -334,62 +320,20 @@ static const float CrackCoverage = 0.35f;   // at most this share of the cells e
 static const float3 CrackCoreColor = float3(2.4f, 1.9f, 1.f);
 static const float3 CrackGlowColor = float3(1.4f, 0.5f, 0.12f);
 
-float2 Crack_Hash2(float2 p)
-{
-    p = float2(dot(p, float2(127.1f, 311.7f)), dot(p, float2(269.5f, 183.3f)));
-    return frac(sin(p) * 43758.5453f);
-}
-
-// Distance to the nearest Voronoi cell border, and the id of the cell the point lies in.
-float Crack_EdgeDistance(float2 p, out float2 cellId)
-{
-    const float2 cell = floor(p);
-    const float2 f = frac(p);
-
-    float2 nearest = 0.f;
-    float best = 8.f;
-    cellId = cell;
-    [unroll] for (int y = -1; y <= 1; ++y)
-    [unroll] for (int x = -1; x <= 1; ++x)
-    {
-        const float2 g = float2(x, y);
-        const float2 r = g + Crack_Hash2(cell + g) - f;
-        const float d = dot(r, r);
-        if (d < best)
-        {
-            best = d;
-            nearest = r;
-            cellId = cell + g;
-        }
-    }
-
-    best = 8.f;
-    [unroll] for (int j = -2; j <= 2; ++j)
-    [unroll] for (int i = -2; i <= 2; ++i)
-    {
-        const float2 g = float2(i, j);
-        const float2 r = g + Crack_Hash2(cell + g) - f;
-        const float2 between = r - nearest;
-        if (dot(between, between) > 1e-5f)
-            best = min(best, dot(0.5f * (nearest + r), normalize(between)));
-    }
-    return best;
-}
-
 float4 PS_Crack(VS_OUT input) : SV_TARGET0
 {
     float2 cellId;
-    const float edge = Crack_EdgeDistance(input.texcoord * CrackCellsPerUV, cellId);
-    const float2 random = Crack_Hash2(cellId + 17.f);
+    const float edge = Node_VoronoiEdge(input.texcoord * CrackCellsPerUV, cellId);
+    const float2 random = Node_Hash22(cellId + 17.f);
 
     const float reveal = saturate((g_CrackProgress * CrackCoverage - random.x) * 12.f);
     const float core = 1.f - smoothstep(0.f, CrackWidth, edge);
     const float glow = 1.f - smoothstep(0.f, CrackWidth * 4.f, edge);
-    const float flicker = 0.75f + 0.25f * sin(g_CrackTime * 37.f + random.y * 6.2832f);
+    const float flicker = 0.75f + 0.25f * sin(g_CrackTime * 37.f + random.y * TWO_PI);
 
     const float3 color = (CrackCoreColor * core + CrackGlowColor * glow * 0.3f) * reveal * flicker;
     clip(dot(color, 1.f) - 0.01f);
-    return float4(color, 0.f);
+    return Node_EffectToLinear(float4(color, 0.f));
 }
 
 // Burn / BurnEdge: cloth burning away (Em3000Parts::Begin_Burn, em3000's head cloth and skirt at the phase 1 stagger).
@@ -398,32 +342,15 @@ float4 PS_Crack(VS_OUT input) : SV_TARGET0
 // (RENDERGROUP::EMISSIVE, as EM_Eye), so it blooms. Both are two-sided like the cloth.
 float g_BurnProgress;
 
-static const float BurnNoisePerUV = 9.f;
+static const float BurnNoisePerUV = 9.f;       // base noise cells per texture-space unit
 static const float BurnCharWidth = 0.08f;      // noise above the line that is charred
 static const float BurnEdgeWidth = 0.035f;     // noise above the line that glows
 static const float3 BurnEdgeColor = float3(3.2f, 1.1f, 0.25f);
 
 float Burn_Noise(float2 uv)
 {
-    // Two octaves of value noise; Crack_Hash2 gives each lattice corner its value.
-    float total = 0.f;
-    float amplitude = 0.65f;
-    float2 p = uv * BurnNoisePerUV;
-    [unroll] for (int octave = 0; octave < 2; ++octave)
-    {
-        const float2 cell = floor(p);
-        const float2 f = frac(p);
-        const float2 s = f * f * (3.f - 2.f * f);
-        const float a = Crack_Hash2(cell).x;
-        const float b = Crack_Hash2(cell + float2(1.f, 0.f)).x;
-        const float c = Crack_Hash2(cell + float2(0.f, 1.f)).x;
-        const float d = Crack_Hash2(cell + float2(1.f, 1.f)).x;
-        total += amplitude * lerp(lerp(a, b, s.x), lerp(c, d, s.x), s.y);
-        amplitude *= 0.54f;
-        p *= 2.7f;
-    }
-    // Spread to about 0..1 so progress 1 leaves nothing.
-    return saturate(total);
+    // The engine fBm channel, in 0..1, so progress 1 leaves nothing. Its tile holds 8 base cells.
+    return g_NoiseTexture2D.SampleLevel(LinearWrapSampler, uv * (BurnNoisePerUV / 8.f), 0.f).g;
 }
 
 // How far the noise is above the burn line: < 0 is burnt away.
@@ -444,7 +371,6 @@ PS_GBUFFER_OUT PS_Burn(VS_OUT input, bool isFrontFace : SV_IsFrontFace)
 
     const float4 mask = Node_MaterialMaskOrDefault(uv);
     const float3 separated = Node_InvertGreen(mask.rgb);
-    Node_MultiplyCavity(albedo.rgb, separated.b);
     albedo.rgb *= smoothstep(0.f, BurnCharWidth, remain);
 
     const float3 faceNormal = Node_FrontFaceNormal(input.normal, isFrontFace);
@@ -453,7 +379,7 @@ PS_GBUFFER_OUT PS_Burn(VS_OUT input, bool isFrontFace : SV_IsFrontFace)
 
     SurfaceData surface = Node_DefaultSurface(albedo, normal, input.position.z);
     Node_ApplyMetalRoughness(surface, separated);
-    surface.ao = 1.f;
+    Node_ApplyMaterialAO(surface, separated.b);
     Node_ApplyMaterialParameters(surface);
     return Node_WriteGBuffer(surface);
 }
@@ -465,7 +391,7 @@ float4 PS_BurnEdge(VS_OUT input) : SV_TARGET0
     clip(remain);
     const float glow = 1.f - smoothstep(0.f, BurnEdgeWidth, remain);
     clip(glow - 0.01f);
-    return float4(BurnEdgeColor * glow, 1.f);
+    return Node_EffectToLinear(float4(BurnEdgeColor * glow, 1.f));
 }
 
 PS_GBUFFER_OUT PS_Shatter(GS_SHATTER_OUT input)
@@ -498,7 +424,7 @@ float4 PS_EmEye(VS_OUT input) : SV_TARGET0
         discard;
     const float mask = g_EmissiveMap.Sample(LinearClampSampler, input.texcoord).r;
     clip(mask - 0.004f);
-    return float4(g_EyeColor.rgb * mask, 1.f);
+    return Node_EffectToLinear(float4(g_EyeColor.rgb * mask, 1.f));
 }
 
 technique11 DefaultTechnique

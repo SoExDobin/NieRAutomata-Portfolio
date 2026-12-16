@@ -1,6 +1,7 @@
 #include "EngineShaderDefine.hlsli"
 #include "EngineShaderMaterial.hlsli"
 #include "EngineShaderMaterialTexture.hlsli"
+#include "EngineShaderSceneTexture.hlsli"
 #include "EngineShaderVertex.hlsli"
 
 // Map tile shader: the CityOfRuin WorldMap tiles (Models/World/*, main model and _LOD).
@@ -19,8 +20,6 @@ Texture2D g_AlbedoMap2;
 Texture2D g_AlbedoMap3;
 Texture2D g_NormalMap2;
 Texture2D g_NormalMap3;
-// MAP_WaterBlend: depth of the opaque scene (RT_DEPTH), bound by Renderer::Bind_ForwardLighting.
-Texture2D g_DepthTexture;
 // MAP_Water/MAP_WaterBlend: animated ripple normals, the preset texture "g_WaterRippleMap"
 // (Texture/Effect/WaterRipple/WaterRipple.dds = coreeff 038.wtp, 30 looping frames of a 64x64 tangent-space normal).
 Texture2DArray g_WaterRippleMap;
@@ -54,8 +53,8 @@ VS_OUT VS_Main(VTXMESH input)
 
 // MAP_PBS00 - PBS00_XXXXX "Default" (418 materials):
 //   If Non-Zero(g_UV2Use) UV2 : UV1 (preset useUV2) x g_Tile (preset uvTile) -> Albedo, MaskMap, NormalMap
-//   Albedo x Mix(MULTIPLY, Fac) MaskMap.B -> Base Color. The importer sets Fac 1 where it found the mask
-//   and 0 where it did not; preset aoScale is that Fac (1 = multiply).
+//   Albedo -> Base Color; MaskMap.B -> material AO (Node_ApplyMaterialAO). The .blend multiplies B into Base Color
+//   with a Mix Fac the importer sets 1 where it found the mask and 0 where it did not; preset aoScale is that Fac.
 //   MaskMap (sRGB, preset maskSrgb) -> Invert Green -> R Metallic, G Roughness
 //   NormalMap (+ DetailNormalMap x g_DetailNormalTile x MaskMap.A when a detail slot is bound) -> Normal
 //   Alpha = g_1BitMask ? Binarize(albedo.a) : 1 -> preset opacityMaskClipValue 0.5 / 0
@@ -69,7 +68,6 @@ SurfaceData Map_PBS00Surface(VS_OUT input, bool isFrontFace)
 
     const float4 mask = Node_MaterialMaskOrDefault(uv);
     const float3 separated = Node_InvertGreen(mask.rgb);
-    Node_MultiplyCavity(albedo.rgb, separated.b);
 
     const float3 faceNormal = Node_FrontFaceNormal(input.normal, isFrontFace);
     float3 normal = Node_MaterialNormal(uv, faceNormal, input.tangent);
@@ -77,7 +75,7 @@ SurfaceData Map_PBS00Surface(VS_OUT input, bool isFrontFace)
 
     SurfaceData surface = Node_DefaultSurface(albedo, normal, input.position.z);
     Node_ApplyMetalRoughness(surface, separated);
-    surface.ao = 1.f;                  // B is already multiplied into the albedo
+    Node_ApplyMaterialAO(surface, separated.b);
     Node_ApplyMaterialParameters(surface);
     return surface;
 }
@@ -135,7 +133,7 @@ PS_GBUFFER_OUT PS_Glass(VS_OUT input, bool isFrontFace : SV_IsFrontFace)
 //   UV2 x g_MaterialTile2 (preset uvTile2) -> Albedo2/3, Normal2/3
 //   Fac1 = height blend(Col.R, Albedo1.a), Fac2 = height blend(Col.G, Albedo2.a)
 //   Mix(Mix(Albedo1, Albedo2, Fac1), Albedo3, Fac2) -> Base Color; normals mixed the same way -> Normal Map
-//   MaskMap -> Invert Green -> R Metallic, G Roughness; B x Base Color by preset aoScale (as PBS00)
+//   MaskMap -> Invert Green -> R Metallic, G Roughness; B material AO by preset aoScale (as PBS00)
 //   A layer whose texture was not extracted (core.dtt) is skipped instead of drawing black.
 PS_GBUFFER_OUT PS_PBS10(VS_OUT input, bool isFrontFace : SV_IsFrontFace)
 {
@@ -166,11 +164,11 @@ PS_GBUFFER_OUT PS_PBS10(VS_OUT input, bool isFrontFace : SV_IsFrontFace)
     albedo.a = 1.f;
 
     const float3 separated = Node_InvertGreen(Node_MaterialMaskOrDefault(uv1).rgb);
-    Node_MultiplyCavity(albedo.rgb, separated.b);
 
     const float3 faceNormal = Node_FrontFaceNormal(input.normal, isFrontFace);
     SurfaceData surface = Node_DefaultSurface(albedo, Node_NormalMap(normalColor, faceNormal, input.tangent), input.position.z);
     Node_ApplyMetalRoughness(surface, separated);
+    Node_ApplyMaterialAO(surface, separated.b);
     Node_ApplyMaterialParameters(surface);
     return Node_WriteGBuffer(surface);
 }
@@ -246,34 +244,34 @@ static const float WATER_ABSORPTION = 1.2f;
 float4 PS_WaterBlend(VS_OUT input, bool isFrontFace : SV_IsFrontFace) : SV_TARGET0
 {
     const SurfaceData surface = Map_WaterSurface(input, isFrontFace);
-    const float2 screenUV = input.clipPosition.xy / input.clipPosition.w * float2(0.5f, -0.5f) + 0.5f;
+    const float2 screenUV = Node_ClipToScreenUV(input.clipPosition);
     const float sceneDepth = g_DepthTexture.SampleLevel(PointClampSampler, screenUV, 0).r;
-    const float sceneViewZ = g_ProjMatrix._43 / (sceneDepth - g_ProjMatrix._33);
+    const float sceneViewZ = Node_ViewDepth(sceneDepth, g_ProjMatrix);
     const float thickness = max(sceneViewZ - input.clipPosition.w, 0.f);
 
     const float3 toEye = normalize(g_CameraPosition.xyz - input.worldPosition);
-    const float fresnel = 0.02f + 0.98f * pow(1.f - saturate(dot(surface.normal, toEye)), 5.f);
+    const float fresnel = Node_FresnelSchlick(0.02f, saturate(dot(surface.normal, toEye)));
     const float alpha = saturate(max(1.f - exp(-thickness * WATER_ABSORPTION), fresnel));
 
     float3 shade, specular;
     Node_DirectionalLight(surface.normal, input.worldPosition, surface.albedo.rgb, surface.metalness,
-        surface.roughness, 1.f, shade, specular);
-    // Same shoulder as the deferred composite, so a sun brighter than 1 burns the water like the ground around it.
-    return float4(Node_ToneMap(surface.albedo.rgb * shade * alpha + specular), alpha);
+        surface.roughness, surface.ao, shade, specular);    // material AO only: no SSAO in a forward pass
+    // HDR into RT_HDR like the deferred composite; PS_Grade's one tone map burns a bright sun on the water and ground alike.
+    return float4(surface.albedo.rgb * shade * alpha + specular, alpha);
 }
 
 // MAP_Emissive - CNS00_XXXXX lamps, light strips and neon (render group BLEND):
 //   Unlit: g_AlbedoMap x g_AlbedoColor (preset emissiveColor) x g_Intensity (preset emissiveIntensity). NieR
 //   g_bAlbedoOverWrite materials have no albedo bound and glow in the flat colour.
 //   Drawn after the deferred composite, so a night level's dim light does not darken it; it stays out of the
-//   G-buffer and the shadow pass. The shoulder runs per channel like the lit scene's, so a bright orange lamp or
-//   window (light_tex_aaax_ (1, 0.31, 0) x 8) saturates to the yellow-white core the original shows.
+//   G-buffer and the shadow pass. HDR into RT_HDR: PS_Grade's per-channel tone map saturates a bright orange lamp or
+//   window (light_tex_aaax_ (1, 0.31, 0) x 8) to the yellow-white core the original shows.
 float4 PS_Emissive(VS_OUT input) : SV_TARGET0
 {
     float3 color = g_EmissiveColor.rgb * g_EmissiveIntensity;
     if (Node_IsBound(g_AlbedoMap))
         color *= g_AlbedoMap.Sample(LinearWrapSampler, Node_MaterialUV(input.texcoord, input.texcoord1) * g_UVTile).rgb;
-    return float4(Node_ToneMap(color), 1.f);
+    return float4(color, 1.f);
 }
 
 // ShadowCompatible: cascaded shadow map depth (Renderer shadow pass). Same UV as the colour passes; the

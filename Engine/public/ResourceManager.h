@@ -30,6 +30,8 @@ public:
 	HRESULT Load_Shader(uint32 levIndex, const tChar* shaderPath, const D3D11_INPUT_ELEMENT_DESC* elements, uint32 numElements, const wstring& descriptionTag);
 	// Shader_<VtxLayout>[_<Variant>].hlsl: the file name picks the input layout and the tag.
 	HRESULT Load_Shader(uint32 levIndex, const tChar* shaderPath);
+	// Binds the noise textures the shader declares (Load_Shader, and Renderer for its own shaders). A shader without them is left as it is.
+	HRESULT Bind_NoiseTextures(const Shared<Shader>& shader) const;
 	Shared<Shader> Get_Shader(uint32 levIndex, const tChar* vertexTag);
 	vector<wstring> Get_ShaderTags(uint32 levIndex) const;
 
@@ -60,6 +62,15 @@ private:
 	vector<unordered_map<wstring, Texture::TEXTURE_DESC>> m_TextureDescTags;
 	vector<unordered_map<wstring, ComPtr<ID3D11ShaderResourceView>>> m_SRVs;
 	mutable std::recursive_mutex m_ResourceMutex;
+
+	/* Engine noise textures, made once in Initialize_Prototype with the PCG hash of EngineShaderNoise.hlsli and kept for
+	   the engine's life (level clears leave them). Load_Shader binds them into every shader that declares them (Renderer into
+	   its own); the Effect keeps the binding for all clones, so draw code never binds them.
+	   2D 256x256 RGBA8, tiles: r value noise (16 cells), g fbm (5 octaves from 8 cells), b Worley F1 (8 cells), a white.
+	   3D 64x64x64 R8, tiles: fbm (4 octaves from 4 cells). */
+	ComPtr<ID3D11ShaderResourceView> m_NoiseTexture2D{ nullptr };
+	ComPtr<ID3D11ShaderResourceView> m_NoiseTexture3D{ nullptr };
+	HRESULT Create_NoiseTextures();
 	
 public:
 	static Unique<ResourceManager> Create(const ComPtr<ID3D11Device>& device, const ComPtr<ID3D11DeviceContext>& context, uint32 levCount);

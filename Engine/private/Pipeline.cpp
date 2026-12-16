@@ -27,6 +27,8 @@ HRESULT Pipeline::Bind_CameraBuffer(const Shared<Shader>& shader)
 	cameraBuffer.projInverseMatrix = m_TransformStateInverseMatrices[ETOI(D3DTS::PROJ)];
 	cameraBuffer.cameraPosition = Get_CamTransform();
 	cameraBuffer.time.x = GAME_INSTANCE->Get_TotalTime();
+	cameraBuffer.time.y = GAME_INSTANCE->Compute_TimeDelta();
+	cameraBuffer.time.z = GAME_INSTANCE->Get_FixedDeltaTime();
 
 	return shader->Bind_CBufferData(cameraBuffer);
 }

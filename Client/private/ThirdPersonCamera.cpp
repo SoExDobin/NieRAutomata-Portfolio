@@ -180,6 +180,15 @@ void ThirdPersonCamera::Update(Float timeDelta)
 
 }
 
+void ThirdPersonCamera::Set_Orbit(Float yawDegrees, Float pitchDegrees, Float distance)
+{
+	m_OrbitX = yawDegrees;
+	m_OrbitY = clamp(pitchDegrees, -30.f, 60.f);
+	m_OrbitVelocityX = 0.f;
+	m_OrbitVelocityY = 0.f;
+	m_Distance = clamp(distance, m_MinDistance, m_MaxDistance);
+}
+
 void ThirdPersonCamera::Hold(Bool hold)
 {
 	if (m_IsHeld && !hold)

@@ -38,6 +38,8 @@ public:
 	// from the angle the cutscene left, so the camera eases back behind the target instead of cutting.
 	void Hold(Bool hold);
 	Bool Is_Held() const { return m_IsHeld; }
+	// Launcher NIER_SHOT place: 마우스로 돌리고 휠로 줌한 것과 같은 궤도 값을 준다. 거리는 줌 범위로 자른다.
+	void Set_Orbit(Float yawDegrees, Float pitchDegrees, Float distance);
 
 protected:
 	Float		m_Distance{};			// 현재 카메라와 타겟 사이의 거리

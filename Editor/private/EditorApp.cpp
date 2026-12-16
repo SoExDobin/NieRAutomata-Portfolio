@@ -60,6 +60,11 @@ void EditorApp::Update_SceneCapture()
     if (frame == 1 && 0 == _wgetenv_s(&length, occlusionText, L"NIER_SCENE_CAPTURE_OCCLUSION") &&
         wstring_view(occlusionText) == L"0" && GAME_INSTANCE->Get_Occlusion())
         GAME_INSTANCE->Toggle_Occlusion();
+    // NIER_SCENE_CAPTURE_RT=1 captures with the Ctrl+F1 render target tiles (same-frame reference and diff).
+    wchar_t renderTargetText[8]{};
+    if (frame == 1 && 0 == _wgetenv_s(&length, renderTargetText, L"NIER_SCENE_CAPTURE_RT") &&
+        wstring_view(renderTargetText) == L"1" && !GAME_INSTANCE->Get_RenderTargetDebug())
+        GAME_INSTANCE->Toggle_RenderTargetDebug();
     const auto findTarget = [&]() -> Shared<GameObject> {
         for (const auto& [id, object] : GAME_INSTANCE->Get_GameObjects(level))
             if (const Shared<Model> model = object ? object->Get_Component<Model>() : nullptr;

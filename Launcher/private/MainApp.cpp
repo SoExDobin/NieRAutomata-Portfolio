@@ -4,13 +4,17 @@
 #include <Game.h>
 #include <Navigation.h>
 #include <ClientApp.h>
+#include <ThirdPersonCamera.h>
+#include <UIManager.h>
+#include "Pl0000.h"
 #include "ClientSettingManager.h"
+#include <wincodec.h>
 #include <sstream>
 
 namespace
 {
 	/* Editor MenuBar의 DebugToggles와 같은 배치: F1 프레임 표시(따로 처리), F2~F3 디버그 그리기(Debug만), F4~F7 최적화,
-	   Ctrl+F1~F8 렌더 타깃·셰이딩(Ctrl+F1 MRT 미리보기는 Debug만). 켜고 끈 FPS 차이를 Release에서도 보일 수 있게 둔다. */
+	   Ctrl+F1~F9 렌더 타깃·셰이딩(Ctrl+F1 MRT 미리보기는 Debug만). 켜고 끈 FPS 차이를 Release에서도 보일 수 있게 둔다. */
 	struct HOT_KEY
 	{
 		uByte key;
@@ -37,8 +41,31 @@ namespace
 		{ DIK_F6, true, [] { return GAME_INSTANCE->Toggle_Bloom(); } },
 		{ DIK_F7, true, [] { return GAME_INSTANCE->Toggle_ColorGrade(); } },
 		{ DIK_F8, true, [] { return GAME_INSTANCE->Toggle_CascadeDebug(); } },
+		{ DIK_F9, true, [] { return GAME_INSTANCE->Toggle_IBL(); } },
 	};
 	static_assert(std::size(HotKeys) < 32, "m_PrevToggleKeys holds one bit per hot key");
+
+	// Present 전 백버퍼라 Ctrl+F1 타일·라벨과 F1 표시까지 함께 찍힌다. 저장 위치는 저장소 루트의 Screenshots(빈 번호).
+	HRESULT Save_BackBuffer(uint32 level)
+	{
+		const filesystem::path directory = filesystem::absolute(L"../../../Screenshots");
+		std::error_code error;
+		filesystem::create_directories(directory, error);
+		filesystem::path path;
+		for (uint32 i = 0; i < 100; ++i)
+		{
+			wchar_t name[32]{};
+			swprintf_s(name, L"level%u-%02u.png", level, i);
+			path = directory / name;
+			if (!filesystem::exists(path, error))
+				break;
+		}
+		ComPtr<ID3D11Texture2D> backBuffer;
+		HRESULT saved = GAME_INSTANCE->Get_SwapChain()->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf()));
+		if (SUCCEEDED(saved))
+			saved = SaveWICTextureToFile(GAME_INSTANCE->Get_Context().Get(), backBuffer.Get(), GUID_ContainerFormatPng, path.c_str());
+		return saved;
+	}
 
 #ifdef _DEBUG
 	// Ctrl+F1 타일 이름: Renderer가 타일을 그리는 표(RenderTargetDebugTiles)로 같은 View 픽셀 자리에 쓴다(Editor는 ImGui로 붙인다).
@@ -84,7 +111,6 @@ namespace
 		};
 		for (const RenderTargetDebugTile& tile : RenderTargetDebugTiles)
 			drawLabel(tile);
-		drawLabel(ShadowMapDebugTile);
 	}
 #endif
 }
@@ -131,11 +157,44 @@ HRESULT MainApp::Initialize()
 	g_EngineDesc.useOffscreenRendering = false;
 	g_EngineDesc.renderTargetCount = 0;
 
+	/* 화면 확인용 캡처: NIER_SHOT="<level> <seconds> [rt] [stats] [noibl] [place x y z yaw pitch distance] [face yaw]"이면 그 레벨로 시작해
+	   그 레벨에 들어간 뒤 seconds가 지나면 rt(Ctrl+F1 타일, Debug만)·stats(F1 표시)를 켜고 1초 뒤 백버퍼를 저장한 다음 종료한다(Save_BackBuffer).
+	   place는 플레이어를 그 자리에 세우고 3인칭 카메라는 평소처럼 플레이어를 따르되 궤도만 yaw·pitch·distance로 준다.
+	   값은 PerfCapture/views.txt 한 줄의 앞부분(레벨 다음 6개)과 face 그대로다. face가 없으면 등이 카메라 쪽이다.
+	   통신 대화나 연출이 카메라를 잡고 있는 동안은 seconds를 세지 않는다. 키보드·마우스 입력은 받지 않아 찍는 동안 PC를 써도 구도가 같다. */
+	if (wchar_t shot[128]{}; GetEnvironmentVariableW(L"NIER_SHOT", shot, static_cast<DWORD>(std::size(shot))) > 0)
+	{
+		std::wistringstream args(shot);
+		uint32 level{};
+		if (args >> level >> m_ShotSeconds)
+		{
+			g_EngineDesc.startLevel = level;
+			m_Shot = true;
+			for (wstring option; args >> option;)
+			{
+				m_ShotRenderTargets |= L"rt" == option;
+				m_ShowFrameStats |= L"stats" == option;
+				m_ShotNoIBL |= L"noibl" == option;
+				if (L"place" == option)
+					m_ShotPlace = static_cast<Bool>(args >> m_ShotPosition.x >> m_ShotPosition.y >> m_ShotPosition.z
+						>> m_ShotOrbit.x >> m_ShotOrbit.y >> m_ShotOrbit.z);
+				if (Float face{}; L"face" == option && args >> face)
+					m_ShotFace = face;
+			}
+		}
+	}
+
 	if (FAILED(GAME_INSTANCE->Initialize_Engine(g_EngineDesc)))
 	{
 		MSG_BOX("Failed to initialize Engine");
 		return E_FAIL;
 	}
+	// 캡처 창이 앞에 있을 때 움직인 마우스가 3인칭 궤도를 돌리지 않게 DirectInput 입력을 끈다(매 프레임 0으로 비움).
+	if (m_Shot)
+		GAME_INSTANCE->Set_InputEnabled(false);
+	// noibl: IBL을 끈 같은 장면(상수 환경광)과 비교해 찍는다.
+	if (m_ShotNoIBL && GAME_INSTANCE->Get_IBL())
+		GAME_INSTANCE->Toggle_IBL();
 
 	// DXGI의 Alt+Enter는 독점 전체 화면으로 들어가 위의 흰 창이 되므로 끄고, WndProc이 Toggle_Fullscreen으로 대신한다.
 	ComPtr<IDXGIFactory> factory;
@@ -173,7 +232,38 @@ void MainApp::Update()
 		m_PrevToggleKeys = down ? (m_PrevToggleKeys | bit) : (m_PrevToggleKeys & ~bit);
 	}
 
-	m_StatsTime += GAME_INSTANCE->Compute_UnscaledTimeDelta();
+	const Float timeDelta = GAME_INSTANCE->Compute_UnscaledTimeDelta();
+	if (m_Shot && GAME_INSTANCE->Get_CurrentLevelIndex() == g_EngineDesc.startLevel)
+	{
+		m_ShotTime += timeDelta;
+		if (m_ShotPlace)
+		{
+			const Shared<ThirdPersonCamera> camera = Cast<ThirdPersonCamera>(GAME_INSTANCE->Get_MainCamera());
+			const UIManager* uiManager = ClientApp::GetInstance() ? ClientApp::GetInstance()->Get_UIManager() : nullptr;
+			if ((uiManager && uiManager->Is_CommunicationPlaying()) || (camera && camera->Is_Held()))
+				m_ShotTime = 0.f;
+			else if (camera)
+				camera->Set_Orbit(m_ShotOrbit.x, m_ShotOrbit.y, m_ShotOrbit.z);
+
+			// 플레이어는 수평으로 밀려났을 때만 되돌리고 높이는 땅에 내려앉게 둔다.
+			if (const vector<Shared<Pl0000>> players = GAME_INSTANCE->FindAll<Pl0000>(); !players.empty())
+			{
+				const Shared<Transform> player = players.front()->Get_Transform();
+				const Vector3 offset = player->Get_Position() - m_ShotPosition;
+				if (offset.x * offset.x + offset.z * offset.z > 0.25f)
+					player->Set_Position(m_ShotPosition);
+				player->Set_Rotation(Quaternion::CreateFromYawPitchRoll(
+					XMConvertToRadians(m_ShotFace.value_or(m_ShotOrbit.x)), 0.f, 0.f));
+				player->Update_WorldMatrix();
+			}
+		}
+#ifdef _DEBUG
+		if (m_ShotRenderTargets && m_ShotTime >= m_ShotSeconds && !GAME_INSTANCE->Get_RenderTargetDebug())
+			GAME_INSTANCE->Toggle_RenderTargetDebug();
+#endif
+	}
+
+	m_StatsTime += timeDelta;
 	++m_StatsFrames;
 	if (m_StatsTime < 1.f)
 		return;
@@ -186,7 +276,7 @@ void MainApp::Update()
 void MainApp::Format_Stats(Float seconds, uint32 frames)
 {
 	// 카운터는 직전 프레임 값이다. inst는 맵 소품이 한 draw로 묶여 그려진 인스턴스 수라 F11을 끄면 0이 되고 그만큼 draws가 는다.
-	swprintf_s(m_StatsText, L"%.0f FPS  %.2f ms  |  %u draws  %.2fM tris  |  cull %s %u  |  occ %s %u  |  lod %s %u  |  inst %s %u  |  shadow %s  ssao %s  vol %s",
+	swprintf_s(m_StatsText, L"%.0f FPS  %.2f ms  |  %u draws  %.2fM tris  |  cull %s %u  |  occ %s %u  |  lod %s %u  |  inst %s %u  |  shadow %s  ssao %s  vol %s  ibl %s",
 		frames / seconds, seconds * 1000.f / frames,
 		GAME_INSTANCE->Get_FrameDrawCount(),
 		static_cast<double>(GAME_INSTANCE->Get_FrameTriangleCount()) / 1000000.0,
@@ -200,7 +290,8 @@ void MainApp::Format_Stats(Float seconds, uint32 frames)
 		GAME_INSTANCE->Get_FrameInstanceCount(),
 		GAME_INSTANCE->Get_Shadow() ? L"on" : L"off",
 		GAME_INSTANCE->Get_SSAO() ? L"on" : L"off",
-		GAME_INSTANCE->Get_Volumetric() ? L"on" : L"off");
+		GAME_INSTANCE->Get_Volumetric() ? L"on" : L"off",
+		GAME_INSTANCE->Get_IBL() ? L"on" : L"off");
 }
 
 void MainApp::Render()
@@ -226,6 +317,13 @@ void MainApp::Render()
 		const Vector2 position((std::max)(16.f, static_cast<Float>(g_EngineDesc.viewportWidth) - width - 24.f), 10.f);
 		GAME_INSTANCE->Draw_Font(L"Nier_16", m_StatsText, position + Vector2(2.f, 2.f), XMVectorSet(0.f, 0.f, 0.f, 0.85f));
 		GAME_INSTANCE->Draw_Font(L"Nier_16", m_StatsText, position);
+	}
+
+	if (m_Shot && m_ShotTime >= m_ShotSeconds + 1.f)
+	{
+		Save_BackBuffer(g_EngineDesc.startLevel);
+		m_Shot = false;
+		PostQuitMessage(0);
 	}
 
 	GAME_INSTANCE->Present();

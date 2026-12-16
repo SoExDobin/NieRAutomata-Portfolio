@@ -36,13 +36,17 @@ void StateEm3000_Chase::Update(Float timeDelta)
 	}
 
 	m_StompWait -= timeDelta;
-	if (m_StompWait <= 0.f && Has_Target() && Get_DistanceToTarget() <= StompRange)
+	if (m_StompWait <= 0.f && Has_Target())
 	{
-		m_StompWait = StompRetryTime;
-		if (Helper::Random_Double(0.0, 1.0) < StompChance)
+		const Float distance = Get_DistanceToTarget();
+		if (distance <= StompRange)
 		{
-			Change_State(STATE::STOMP);
-			return;
+			m_StompWait = StompRetryTime;
+			if (distance <= StompSureRange || Helper::Random_Double(0.0, 1.0) < StompChance)
+			{
+				Change_State(STATE::STOMP);
+				return;
+			}
 		}
 	}
 	Follow_RootMotion(true);

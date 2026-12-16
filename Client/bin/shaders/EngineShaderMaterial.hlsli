@@ -7,6 +7,7 @@
 
 #include "EngineShaderConstantBuffer.hlsli"
 #include "EngineShaderDefine.hlsli"     // ShadowSampler
+#include "EngineShaderCommon.hlsli"     // PI, Node_SrgbToLinear, Node_ReconstructWorldPosition
 
 // Same bits as MATERIAL_TEXTURE_MASK in Shader_CBuffer_Define.h; Material sets them for the slots it binds.
 #define MATERIAL_TEXTURE_NORMAL (1u << 1)
@@ -21,16 +22,8 @@
 #define MATERIAL_FLAG_UNPREMULTIPLY_ALPHA (1u << 4)
 
 // NieR mask when a material has none bound (the game's white default texture is not extracted):
-// R metal 0, G gloss 0 (roughness 1 after Invert Green), B cavity 1, A detail weight 0.
+// R metal 0, G gloss 0 (roughness 1 after Invert Green), B occlusion 1, A detail weight 0.
 #define MATERIAL_DEFAULT_MASK float4(0.f, 0.f, 1.f, 0.f)
-
-// Blender Image Texture with color space "sRGB": the texel is decoded to linear before any node uses it.
-float3 Node_SrgbToLinear(float3 color)
-{
-    const float3 low = color / 12.92f;
-    const float3 high = pow((color + 0.055f) / 1.055f, 2.4f);
-    return lerp(high, low, step(color, 0.04045f));
-}
 
 // Inverse alpha for DDS cutouts. BC1 (DXT1) stores every transparent texel as RGB 0 + alpha 0, and NieR's
 // DXT5 cutouts also fill their empty space with black, where a PNG would keep the color and let only the
@@ -49,8 +42,6 @@ float4 Node_VertexColor(float4 color)
 {
     return float4(Node_SrgbToLinear(color.rgb), color.a);
 }
-
-#define SHADING_PI 3.14159265f
 
 struct SurfaceData
 {
@@ -119,12 +110,6 @@ float Node_HeightBlendFactor(float vertexWeight, float layerHeight)
     return saturate((vertexWeight - layerHeight) / 0.001f);
 }
 
-// Blender Mix(MULTIPLY) of the mask cavity (B) into the base color; preset aoScale is the Fac.
-void Node_MultiplyCavity(inout float3 albedo, float cavity)
-{
-    albedo *= lerp(1.f, cavity, g_AoScale);
-}
-
 // Alpha test with the preset clip value. 0 keeps every pixel; NieR g_1BitMask materials use 0.5.
 void Node_OpacityClip(float alpha)
 {
@@ -175,9 +160,18 @@ SurfaceData Node_DefaultSurface(float4 albedo, float3 worldNormal, float depth)
     return surface;
 }
 
+// NieR packs occlusion in mask B (g_MaskMap R metal, G gloss, B occlusion, A detail-normal mask), the same layout
+// as UE's packed ORM, so B is the material AO in RT_MATERIAL.b. The light pass combines it with SSAO (section 5);
+// it never multiplies the base color (the Blender importer's multiply is only its approximation). Preset aoScale is
+// its strength, so 0 turns it off.
+void Node_ApplyMaterialAO(inout SurfaceData surface, float occlusion)
+{
+    surface.ao = saturate(lerp(1.f, occlusion, g_AoScale));
+}
+
 // Blender: g_MaskMap -> Invert Green -> Separate Color.
-// R -> Metallic, G -> Roughness, B -> multiplied into Base Color (cavity / AO).
-// Without a bound mask the surface keeps its defaults. aoScale is a strength, so 0 turns the cavity off.
+// R -> Metallic, G -> Roughness, B -> material AO (Node_ApplyMaterialAO).
+// Without a bound mask the surface keeps its defaults.
 // Metalness/roughness scales and preset overrides are applied afterwards by Node_ApplyMaterialParameters.
 void Node_ApplyNierMask(inout SurfaceData surface, float3 mask)
 {
@@ -186,7 +180,7 @@ void Node_ApplyNierMask(inout SurfaceData surface, float3 mask)
         const float3 separated = Node_InvertGreen(mask);
         surface.metalness = separated.r;
         surface.roughness = separated.g;
-        surface.ao = saturate(lerp(1.f, separated.b, g_AoScale));
+        Node_ApplyMaterialAO(surface, separated.b);
     }
 }
 
@@ -242,82 +236,75 @@ PS_GBUFFER_OUT Node_WriteGBufferMultiply(float3 color, float weight)
     return output;
 }
 
-// ---- Lighting nodes (deferred pass) ----
+// ==== Lighting (deferred pass and the forward BLEND passes) ====
+// Reflected radiance at a surface point (Kajiya 1986), split the way every lighting pass evaluates it:
+//
+//   L_o = sum over lights [ f(l, v) * E_light * (n.l) * shadow ]                       direct    (sections 1-3)
+//       + diffuse * E_ambient * AO  +  prefiltered L_env * (f0 A + B) * specularAO        indirect  (section 4)
+//
+//   1 Light      what arrives: direction, radiance, visibility (shadow) of one light.
+//   2 BRDF       how one light direction reflects: Lambert + Cook-Torrance GGX microfacet lobe.
+//   3 Surface    the Blender 4.x Principled metal/dielectric mix on top of the BRDF (energy between the lobes).
+//   4 IBL        the same surface under the environment: irradiance + split-sum specular.
+//   5 Composite  where shadow, SSAO and the material AO apply, the deferred MRT split and the tone map (applied once,
+//                in PostProcessShader PS_Grade).
+//
+// Units: a light color is the radiance a white Lambert surface facing the light reflects (irradiance / pi).
+// The diffuse lobe albedo / pi x irradiance therefore reads albedo x color x n.l, and the specular lobe takes the
+// matching pi (section 3). The irradiance probe stores irradiance / pi for the same reason.
+//
+// Occlusion contract, so later passes plug in at one place each:
+//   shadow     visibility of ONE light: multiplies that light's direct diffuse and specular only.
+//   SSAO       screen-space ambient occlusion: the indirect diffuse, the indirect specular through specular
+//              occlusion (Lagarde 2014), and SSAO_DIRECT_SHARE of the direct diffuse (artistic, see section 5).
+//   material AO  mask B in RT_MATERIAL.b (Node_ApplyMaterialAO): the light pass takes min(SSAO, material AO) as the
+//              pixel's ambient occlusion, so it plays SSAO's three roles above. The composite applies no occlusion.
+//   volumetric light reaching the air, not a surface: light colour x shadow taps or falloff x a phase function
+//              (PostProcessShader froxels: the sun and the spot beams); it never goes through the surface BRDF.
+//
+// References: Cook and Torrance 1982; Schlick 1994; Walter et al. 2007 (GGX); Burley 2012 (alpha = roughness^2);
+// Heitz 2014 (height-correlated Smith V); Karis 2013 (split sum); Karis 2014 (analytic environment BRDF); Lagarde and de Rousiers 2014
+// (specular occlusion); Blender 4.x Principled BSDF (dielectric layer albedo scaling of the diffuse base).
 
-// Screen uv + G-buffer depth -> world position, through the camera's inverse matrices.
-float3 Node_ReconstructWorldPosition(float2 texcoord, float depth,
-    float4x4 projInverse, float4x4 viewInverse)
+static const float DIELECTRIC_F0 = 0.04f;   // IOR 1.5: Blender Principled default (Specular IOR Level 0.5)
+static const float MIN_ROUGHNESS = 0.045f;  // alpha >= 0.002, keeps the GGX peak 1 / (pi alpha^2) finite
+
+// ---- 1. Light: direction, radiance and visibility at the surface ----
+
+struct LightSample
 {
-    const float4 clipPosition = float4(texcoord.x * 2.f - 1.f, (1.f - texcoord.y) * 2.f - 1.f, depth, 1.f);
-    float4 viewPosition = mul(clipPosition, projInverse);
-    viewPosition /= viewPosition.w;
-    return mul(viewPosition, viewInverse).xyz;
+    float3 toLight;     // unit, surface -> light
+    float3 diffuse;     // radiance of the diffuse lobe (light diffuse color x attenuation)
+    float3 specular;    // radiance of the specular lobe (light specular color x attenuation; every light sets it
+                        // to its diffuse color, it stays separate only because LightDesc has it)
+    float visibility;   // shadow: 1 lit, 0 shadowed
+};
+
+// Local light falloff, shared by the point and spot passes (DeferredShader) and the spot beams in the froxel volume
+// (PostProcessShader): inverse-square in units of the range (POINT_FALLOFF: half the colour at 0.58 of the range),
+// windowed to reach 0 at the range (Karis 2013's window), so the colour is the brightness at the light and a wider
+// range lights a wider pool, as the original area lights (GAD m_distance) do.
+static const float POINT_FALLOFF = 3.f;
+
+float Node_PointAttenuation(float distance, float range)
+{
+    const float ratio = distance / range;
+    const float window = saturate(1.f - ratio * ratio * ratio * ratio);
+    return window * window / (1.f + POINT_FALLOFF * ratio * ratio);
 }
 
-// Cook-Torrance with GGX distribution, Schlick-GGX geometry and Schlick Fresnel.
-// Returns the specular radiance for one light, already multiplied by N.L.
-float3 Node_SpecularGGX(float3 normal, float3 toLight, float3 toEye,
-    float3 albedo, float metalness, float roughness)
+// A spot light's cone: 1 inside the inner cone, easing to 0 at the outer one. fromLight and spotDirection are unit.
+float Node_SpotCone(float3 fromLight, float3 spotDirection, float cosOuter, float cosInner)
 {
-    const float3 halfVector = normalize(toLight + toEye);
-    const float NdotL = saturate(dot(normal, toLight));
-    const float NdotV = saturate(dot(normal, toEye));
-    const float NdotH = saturate(dot(normal, halfVector));
-    const float VdotH = saturate(dot(toEye, halfVector));
-
-    const float alpha = max(roughness * roughness, 0.002f);
-    const float alpha2 = alpha * alpha;
-    const float denominator = NdotH * NdotH * (alpha2 - 1.f) + 1.f;
-    const float distribution = alpha2 / (SHADING_PI * denominator * denominator);
-
-    const float k = (roughness + 1.f) * (roughness + 1.f) / 8.f;
-    const float geometry = (NdotL / (NdotL * (1.f - k) + k)) * (NdotV / (NdotV * (1.f - k) + k));
-
-    const float3 f0 = lerp(float3(0.04f, 0.04f, 0.04f), albedo, metalness);
-    const float3 fresnel = f0 + (1.f - f0) * pow(1.f - VdotH, 5.f);
-
-    // Back-facing to the light or the eye: no highlight. max() keeps the division finite there.
-    const float visible = (NdotL > 0.f && NdotV > 0.f) ? 1.f : 0.f;
-    return visible * distribution * geometry * fresnel / max(4.f * NdotL * NdotV, 1e-4f) * NdotL;
+    return smoothstep(cosOuter, cosInner, dot(fromLight, spotDirection));
 }
 
-// Environment reflection from a sky/ground gradient built from the light: sky = ambient + the light
-// color (a sunlit sky), ground = ambient + 0.35 light (lit ground bounce). Blender lights metals with its world HDRI; without an environment term a metal
-// (hair mask 0.7-1, dress mask R 0.82) keeps only the GGX highlight and reads black.
-// The roughness/view falloff is Karis' analytic fit of the split-sum environment BRDF.
-float3 Node_EnvironmentSpecular(float3 normal, float3 toEye, float3 albedo, float metalness, float roughness,
-    float3 ambient, float3 lightColor)
+// Henyey-Greenstein phase (1/sr), normalized: it integrates to 1 over the sphere (1/(4 pi) on average). cosTheta is
+// the angle between the light's travel and the scattered direction; g > 0 scatters forward.
+float Node_HenyeyGreenstein(float cosTheta, float g)
 {
-    const float NdotV = saturate(dot(normal, toEye));
-    const float3 reflected = reflect(-toEye, normal);
-    // Rough surfaces see a blurrier environment, closer to the normal's hemisphere.
-    const float up = saturate(lerp(reflected.y, normal.y, roughness) * 0.5f + 0.5f);
-    const float3 radiance = lerp(ambient + lightColor * 0.35f, ambient + lightColor, up);
-    const float3 f0 = lerp(float3(0.04f, 0.04f, 0.04f), albedo, metalness);
-    const float4 c0 = float4(-1.f, -0.0275f, -0.572f, 0.022f);
-    const float4 c1 = float4(1.f, 0.0425f, 1.04f, -0.04f);
-    const float4 r = roughness * c0 + c1;
-    const float a004 = min(r.x * r.x, exp2(-9.28f * NdotV)) * r.x + r.y;
-    const float2 scaleBias = float2(-1.04f, 1.04f) * a004 + r.zw;
-    return radiance * (f0 * scaleBias.x + scaleBias.y);
+    return (1.f - g * g) / (4.f * PI * pow(max(1.f + g * g - 2.f * g * cosTheta, 1e-4f), 1.5f));
 }
-
-// Final composite: metals have no diffuse, AO darkens both terms like the Blender base color multiply.
-float3 Node_CombineLighting(float3 albedo, float metalness, float ao, float3 shade, float3 specular)
-{
-    return (albedo * (1.f - metalness) * shade + specular) * ao;
-}
-
-// Lit HDR color -> the 8-bit screen. Identity up to the knee, then a smooth shoulder toward 1, so a sun brighter
-// than 1 burns highlights softly instead of clipping flat; scenes lit within 0..0.8 look the same as before.
-float3 Node_ToneMap(float3 color)
-{
-    const float knee = 0.8f;
-    const float3 over = max(color - knee, 0.f);
-    return min(color, knee) + (1.f - knee) * (1.f - exp(-over / (1.f - knee)));
-}
-
-// ---- Directional light (deferred PS_Directional and the forward BLEND passes) ----
 
 // Dynamic cascades, one slice per cascade (R32F light depth): only moving casters (characters, weapons).
 Texture2DArray g_ShadowTexture;
@@ -367,13 +354,23 @@ float Node_BakedShadow(float3 worldPosition, float3 normal)
     return lit / 9.f;
 }
 
-// One comparison tap of the baked static map (no PCF, no normal offset): the volumetric march takes many per pixel.
+// One comparison tap of the baked static map (no PCF, no normal offset): the volumetric froxels take several each.
 float Node_BakedShadowTap(float3 worldPosition)
 {
     const float3 shadowPosition = mul(float4(worldPosition, 1.f), g_BakedShadowMatrix).xyz;
     if (any(shadowPosition.xy < 0.f) || any(shadowPosition.xy > 1.f))
         return 1.f;
     return g_BakedShadowTexture.SampleCmpLevelZero(ShadowSampler, shadowPosition.xy, shadowPosition.z - g_BakedShadowParams.y);
+}
+
+// One comparison tap of a dynamic cascade (no PCF, no normal offset), with Node_CascadeShadow's depth bias:
+// the volumetric froxels take several per froxel.
+float Node_CascadeShadowTap(uint cascade, float3 worldPosition)
+{
+    const float4x4 toShadow = g_ShadowMatrices[cascade];
+    const float3 shadowPosition = mul(float4(worldPosition, 1.f), toShadow).xyz;
+    const float compareDepth = shadowPosition.z - g_ShadowParams.y * length(float3(toShadow._13, toShadow._23, toShadow._33));
+    return g_ShadowTexture.SampleCmpLevelZero(ShadowSampler, float3(shadowPosition.xy, cascade), compareDepth);
 }
 
 // Directional shadow: 1 lit, 0 shadowed. The baked static shadow everywhere in the level, darkened further by
@@ -400,24 +397,254 @@ float Node_DirectionalShadow(float3 worldPosition, float3 normal)
     return lerp(1.f, shadow, g_ShadowParams.x);
 }
 
-// One directional light on one surface: the diffuse light (shade) and the specular for Node_CombineLighting.
-// The shadow darkens the direct light only; ambientOcclusion (SSAO, 1 without it) darkens the ambient and the
-// environment reflection fully and the direct diffuse by SSAO_DIRECT_SHARE, so creases still read in full sun.
-// Deferred lighting and the forward passes (water) light a surface the same way.
+// The directional light (sun / moon) of LightBuffer on a surface point.
+LightSample Node_DirectionalLightSample(float3 worldPosition, float3 normal)
+{
+    LightSample light;
+    light.toLight = -normalize(g_LightDir.xyz);
+    light.diffuse = g_LightDiffuse.rgb;
+    light.specular = g_LightSpecular.rgb;
+    light.visibility = Node_DirectionalShadow(worldPosition, normal);
+    return light;
+}
+
+// ---- 2. BRDF: reflection of one light direction ----
+
+// The angles every lobe needs. The half vector is guarded so a light straight behind the surface (l = -v) stays
+// finite; n.l is 0 there anyway.
+struct BRDFContext
+{
+    float NdotL;
+    float NdotV;
+    float NdotH;
+    float VdotH;
+};
+
+BRDFContext Node_BRDFContext(float3 normal, float3 toLight, float3 toEye)
+{
+    const float3 sum = toLight + toEye;
+    const float3 halfVector = sum * rsqrt(max(dot(sum, sum), 1e-8f));
+    BRDFContext context;
+    context.NdotL = saturate(dot(normal, toLight));
+    context.NdotV = saturate(dot(normal, toEye));
+    context.NdotH = saturate(dot(normal, halfVector));
+    context.VdotH = saturate(dot(toEye, halfVector));
+    return context;
+}
+
+// Schlick Fresnel: reflectance at cosTheta (v.h for a light, n.v for an environment) of a surface whose
+// normal-incidence reflectance is f0.
+float3 Node_FresnelSchlick(float3 f0, float cosTheta)
+{
+    return f0 + (1.f - f0) * pow(1.f - cosTheta, 5.f);
+}
+
+float Node_FresnelSchlick(float f0, float cosTheta)
+{
+    return f0 + (1.f - f0) * pow(1.f - cosTheta, 5.f);
+}
+
+// GGX / Trowbridge-Reitz normal distribution (Walter 2007), alpha = roughness^2 (Burley 2012).
+float Node_DistributionGGX(float NdotH, float roughness)
+{
+    const float alpha = max(roughness, MIN_ROUGHNESS) * max(roughness, MIN_ROUGHNESS);
+    const float alpha2 = alpha * alpha;
+    const float denominator = NdotH * NdotH * (alpha2 - 1.f) + 1.f;
+    return alpha2 / (PI * denominator * denominator);
+}
+
+// Visibility V = G / (4 n.l n.v): the height-correlated Smith V (EngineShaderCommon), alpha with the same floor as D.
+// The BRDF LUT integrates the same V, so direct light and the environment agree.
+float Node_VisibilitySmithGGX(float NdotL, float NdotV, float roughness)
+{
+    const float alpha = max(roughness, MIN_ROUGHNESS) * max(roughness, MIN_ROUGHNESS);
+    return Node_VisibilitySmithGGXCorrelated(NdotL, NdotV, alpha);
+}
+
+// Cook-Torrance microfacet specular BRDF f_s = D V F (1/sr).
+float3 Node_SpecularBRDF(BRDFContext context, float3 f0, float roughness)
+{
+    return Node_DistributionGGX(context.NdotH, roughness)
+        * Node_VisibilitySmithGGX(context.NdotL, context.NdotV, roughness)
+        * Node_FresnelSchlick(f0, context.VdotH);
+}
+
+// Directional albedo of the specular lobe integrated over the hemisphere (split sum, Karis 2013): the reflectance
+// toward v is f0 * A + B. Taken from the BRDF LUT when the environment probe made one, else Karis' analytic fit
+// (Karis 2014, after Lazarov 2013). The fit was made for a separable Schlick-Smith LUT, so it is a few percent off
+// this LUT (height-correlated V); it is used only before the probe exists.
+// g_EnvironmentParams.x > 0 once the probe has its first filtered cube (Ctrl+F9, section 4).
+Texture2D<float2> g_BRDFTexture;    // split-sum scale (x) and bias (y) of f0 by (NdotV, roughness)
+
+bool Node_EnvironmentReady()
+{
+    return g_EnvironmentParams.x > 0.f;
+}
+
+float2 Node_EnvironmentBRDF(float NdotV, float roughness)
+{
+    float2 scaleBias;
+    if (Node_EnvironmentReady())
+        scaleBias = g_BRDFTexture.SampleLevel(LinearClampSampler, float2(NdotV, roughness), 0.f);
+    else
+    {
+        const float4 c0 = float4(-1.f, -0.0275f, -0.572f, 0.022f);
+        const float4 c1 = float4(1.f, 0.0425f, 1.04f, -0.04f);
+        const float4 r = roughness * c0 + c1;
+        const float a004 = min(r.x * r.x, exp2(-9.28f * NdotV)) * r.x + r.y;
+        scaleBias = float2(-1.04f, 1.04f) * a004 + r.zw;
+    }
+    return scaleBias;
+}
+
+// ---- 3. Surface: Blender 4.x Principled metal / dielectric mix ----
+// Principled = mix(dielectric, metal, metalness):
+//   metal       specular lobe only, f0 = base color.
+//   dielectric  specular layer f0 = DIELECTRIC_F0 over a Lambert base; the base keeps what the layer does not
+//               reflect, 1 - (DIELECTRIC_F0 A + B) at this n.v and roughness, for every light alike.
+// The two specular lobes mix linearly into one lobe with f0 = lerp(DIELECTRIC_F0, base color, metalness).
+// The diffuse base color x (1 - metalness) is applied by Node_CombineLighting, so shade carries only the energy
+// factor: the metal share is removed once, and the dielectric reflectance never sees the base color.
+
+struct ShadingSurface
+{
+    float3 normal;
+    float3 toEye;
+    float3 albedo;
+    float metalness;
+    float roughness;
+    float NdotV;
+    float3 f0;              // specular reflectance at normal incidence of the mixed lobe
+    float2 environmentBRDF; // split-sum (A, B) at (n.v, roughness)
+    float diffuseEnergy;    // share of the light the dielectric layer passes to the diffuse base
+};
+
+ShadingSurface Node_ShadingSurface(float3 normal, float3 worldPosition, float3 albedo, float metalness, float roughness)
+{
+    ShadingSurface surface;
+    surface.normal = normal;
+    surface.toEye = normalize(g_CameraPosition.xyz - worldPosition);
+    surface.albedo = albedo;
+    surface.metalness = metalness;
+    surface.roughness = roughness;
+    surface.NdotV = saturate(dot(normal, surface.toEye));
+    surface.f0 = lerp(DIELECTRIC_F0.xxx, albedo, metalness);
+    surface.environmentBRDF = Node_EnvironmentBRDF(surface.NdotV, roughness);
+    surface.diffuseEnergy = 1.f - (DIELECTRIC_F0 * surface.environmentBRDF.x + surface.environmentBRDF.y);
+    return surface;
+}
+
+// One light on the surface: adds its diffuse irradiance factor to shade and its specular radiance to specular.
+// Diffuse: (albedo / pi) x pi color x n.l -> color x n.l here, albedo in the composite.
+// Specular: f_s x pi color x n.l (the pi of the light-color unit, see the section header).
+// directOcclusion is the SSAO share Node_DirectionalLight lets into the direct diffuse; 1 for no SSAO.
+void Node_DirectLight(ShadingSurface surface, LightSample light, float directOcclusion,
+    inout float3 shade, inout float3 specular)
+{
+    const BRDFContext context = Node_BRDFContext(surface.normal, light.toLight, surface.toEye);
+    const float lit = context.NdotL * light.visibility;
+    // A normal turned away from the eye (normal maps at silhouettes) shows no highlight; V would be finite there.
+    const float facing = context.NdotV > 0.f ? 1.f : 0.f;
+    shade += light.diffuse * (lit * directOcclusion * surface.diffuseEnergy);
+    specular += light.specular * (PI * lit * facing) * Node_SpecularBRDF(context, surface.f0, surface.roughness);
+}
+
+// ---- 4. IBL: the surface under the environment ----
+// Renderer captures a cube at the camera one face per frame (Begin_EnvironmentFace) and filters it with
+// EnvironmentShader (Filter_Environment). Until the first cube is ready, or with Ctrl+F9 off, the environment is the
+// constant g_LightAmbient for the diffuse and a sky/ground gradient built from the light for the specular.
+TextureCube g_EnvironmentTexture;   // prefiltered specular radiance: mip m holds roughness m / g_EnvironmentParams.z
+TextureCube g_IrradianceTexture;    // cosine-weighted irradiance / pi: albedo * this is the reflected ambient
+
+// Ambient irradiance / pi around the normal.
+float3 Node_EnvironmentIrradiance(float3 normal, float3 ambient)
+{
+    float3 irradiance = ambient;
+    if (Node_EnvironmentReady())
+        irradiance = g_IrradianceTexture.SampleLevel(LinearClampSampler, normal, 0.f).rgb * g_EnvironmentParams.w;
+    return irradiance;
+}
+
+// Analytic environment radiance in the reflected direction: sky = ambient + the light color (a sunlit sky),
+// ground = ambient + 0.35 light (lit ground bounce); rough surfaces lean toward the normal's hemisphere.
+// Blender lights metals with its world HDRI; without an environment a metal (hair mask 0.7-1, dress mask R 0.82)
+// keeps only the GGX highlight and reads black.
+float3 Node_SkyGradientRadiance(ShadingSurface surface, float3 ambient, float3 lightColor)
+{
+    const float3 reflected = reflect(-surface.toEye, surface.normal);
+    const float up = saturate(lerp(reflected.y, surface.normal.y, surface.roughness) * 0.5f + 0.5f);
+    return lerp(ambient + lightColor * 0.35f, ambient + lightColor, up);
+}
+
+// Prefiltered environment radiance in the reflected direction (probe), else the sky gradient.
+float3 Node_EnvironmentRadiance(ShadingSurface surface, float3 ambient, float3 lightColor)
+{
+    float3 radiance;
+    if (Node_EnvironmentReady())
+        radiance = g_EnvironmentTexture.SampleLevel(LinearClampSampler, reflect(-surface.toEye, surface.normal),
+            surface.roughness * g_EnvironmentParams.z).rgb * g_EnvironmentParams.w;
+    else
+        radiance = Node_SkyGradientRadiance(surface, ambient, lightColor);
+    return radiance;
+}
+
+// Split-sum specular of a prefiltered radiance: L_env x (f0 A + B).
+float3 Node_EnvironmentSpecular(ShadingSurface surface, float3 radiance)
+{
+    return radiance * (surface.f0 * surface.environmentBRDF.x + surface.environmentBRDF.y);
+}
+
+// Specular occlusion from an ambient occlusion (Lagarde and de Rousiers 2014): a crease blocks less of a grazing,
+// glossy reflection than of the diffuse hemisphere. 1 when ambientOcclusion is 1.
+float Node_SpecularOcclusion(float NdotV, float ambientOcclusion, float roughness)
+{
+    const float alpha = roughness * roughness;
+    return saturate(pow(abs(NdotV + ambientOcclusion), exp2(-16.f * alpha - 1.f)) - 1.f + ambientOcclusion);
+}
+
+// The environment on the surface: irradiance into shade (same dielectric energy as the direct light), split-sum
+// specular into specular. ambient / lightColor feed the fallback environment without the probe.
+void Node_IndirectLight(ShadingSurface surface, float ambientOcclusion, float3 ambient, float3 lightColor,
+    inout float3 shade, inout float3 specular)
+{
+    shade += Node_EnvironmentIrradiance(surface.normal, ambient) * (ambientOcclusion * surface.diffuseEnergy);
+    specular += Node_EnvironmentSpecular(surface, Node_EnvironmentRadiance(surface, ambient, lightColor))
+        * Node_SpecularOcclusion(surface.NdotV, ambientOcclusion, surface.roughness);
+}
+
+// ---- 5. Composite ----
+
+// The directional light with the environment on one surface: shade (diffuse irradiance factor, no albedo) and
+// specular (radiance) for Node_CombineLighting. Deferred PS_Directional and the forward passes (water) light a
+// surface the same way. ambientOcclusion is min(SSAO, material AO) (1 without either): indirect light fully
+// (section 4), and SSAO_DIRECT_SHARE of the direct diffuse so creases still read in full sun. That share is an artistic choice, not
+// physics (the sun's own occlusion is the shadow map); set it to 0 for the textbook split.
 static const float SSAO_DIRECT_SHARE = 0.5f;
 void Node_DirectionalLight(float3 normal, float3 worldPosition, float3 albedo, float metalness, float roughness,
     float ambientOcclusion, out float3 shade, out float3 specular)
 {
-    const float3 toLight = -normalize(g_LightDir.xyz);
-    const float diffuse = saturate(dot(normal, toLight));
-    const float shadow = Node_DirectionalShadow(worldPosition, normal);
-    shade = g_LightAmbient.rgb * ambientOcclusion
-        + g_LightDiffuse.rgb * diffuse * shadow * lerp(1.f, ambientOcclusion, SSAO_DIRECT_SHARE);
-    const float3 toEye = normalize(g_CameraPosition.xyz - worldPosition);
-    specular = Node_SpecularGGX(normal, toLight, toEye, albedo, metalness, roughness) * g_LightSpecular.rgb * shadow;
-    // Sky/ground environment reflection: metals (hair, dress) otherwise keep only the GGX highlight and read black.
-    specular += Node_EnvironmentSpecular(normal, toEye, albedo, metalness, roughness,
-        g_LightAmbient.rgb, g_LightDiffuse.rgb) * ambientOcclusion;
+    const ShadingSurface surface = Node_ShadingSurface(normal, worldPosition, albedo, metalness, roughness);
+    shade = 0.f;
+    specular = 0.f;
+    Node_IndirectLight(surface, ambientOcclusion, g_LightAmbient.rgb, g_LightDiffuse.rgb, shade, specular);
+    Node_DirectLight(surface, Node_DirectionalLightSample(worldPosition, normal),
+        lerp(1.f, ambientOcclusion, SSAO_DIRECT_SHARE), shade, specular);
+}
+
+// Deferred composite of the MRT_LIGHT sums: the diffuse base color x (1 - metalness) x shade plus the specular.
+// No occlusion here: SSAO and the material AO were applied once, in the light pass (section 0 occlusion contract).
+float3 Node_CombineLighting(float3 albedo, float metalness, float3 shade, float3 specular)
+{
+    return albedo * (1.f - metalness) * shade + specular;
+}
+
+// HDR scene -> the 8-bit screen, applied once in PostProcessShader PS_Grade after exposure. Identity up to the knee,
+// then a smooth shoulder toward 1, so a sun brighter than 1 burns highlights softly instead of clipping flat.
+float3 Node_ToneMap(float3 color)
+{
+    const float knee = 0.8f;
+    const float3 over = max(color - knee, 0.f);
+    return min(color, knee) + (1.f - knee) * (1.f - exp(-over / (1.f - knee)));
 }
 
 #endif

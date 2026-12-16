@@ -64,6 +64,10 @@ void CollisionManager::Update_Collision(PhysicsManager& physics)
 	   비활성 콜라이더의 도형은 지난 자세로 남지만 아래 루프가 지금처럼 걸러낸다. */
 	m_IndexByShape.clear();
 	m_IndexByCollider.clear();
+	// 콜라이더 수만큼 버킷을 잡아 등록이 늘어난 프레임에도 채우는 도중 재해시하지 않게 한다(clear는 버킷을 남긴다).
+	m_QueryShapes.reserve(m_Colliders.size());
+	m_IndexByShape.reserve(m_Colliders.size());
+	m_IndexByCollider.reserve(m_Colliders.size());
 	for (size_t i = 0; i < m_Colliders.size(); ++i)
 	{
 		const auto& collider = m_Colliders[i];

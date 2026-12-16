@@ -60,6 +60,16 @@ public:
 	// Ctrl+F8 "Cascade Colors": 조명 결과를 캐스케이드마다 다른 색으로 물들인다. Release에서도 동작한다.
 	Bool Toggle_CascadeDebug() { m_CascadeDebug = !m_CascadeDebug; return m_CascadeDebug; }
 	Bool Get_CascadeDebug() const { return m_CascadeDebug; }
+	/* Ctrl+F9 IBL(환경 프로브). 기본은 켜짐이고, 끄면 방향광이 상수 환경광과 해석식 환경 반사로 돌아가고 프로브도 찍지 않는다.
+	   다시 켜면 프로브를 처음부터 찍고, 여섯 면이 끝날 때까지 상수 환경광을 쓴다. */
+	Bool Toggle_IBL() { m_IBL = !m_IBL; if (!m_IBL) { m_EnvironmentReady = false; m_EnvironmentFace = 0; } return m_IBL; }
+	Bool Get_IBL() const { return m_IBL; }
+	/* 이번 프레임에 프로브 면을 하나 찍어야 하면 그 면의 카메라(카메라 위치, 90도)를 올리고 면 렌더 타깃을 묶어 true를 준다.
+	   Game이 프레임의 첫 View를 그리기 전에 부르고, true면 Draw_NoClearing(ENVIRONMENT_VIEW_INDEX) 뒤 End_EnvironmentFace를 부른다. */
+	Bool Begin_EnvironmentFace();
+	void End_EnvironmentFace();
+	// 프로브가 만든 IBL 텍스처와 EnvironmentBuffer를 셰이더에 넣는다. 그 변수가 없는 셰이더는 건너뛴다.
+	HRESULT Bind_Environment(const Shared<Shader>& shader) const;
 	/* F7 인스턴싱. 기본은 켜짐이고 Release에서도 동작한다. 끄면 InstanceMesh가 인스턴스마다 world를 올리고
 	   draw를 한 번씩 불러, 인스턴싱이 없는 렌더러와 같은 화면·비용으로 FPS를 비교할 수 있다. */
 	Bool Toggle_Instancing() { m_Instancing = !m_Instancing; return m_Instancing; }
@@ -102,7 +112,9 @@ private:
 	void Render_SSAO() const;
 	void Render_Lights() const;
 	void Render_Grade() const;
-	// 방향광 산란을 RT_VOLUMETRIC에 그린다. 그림자(ShadowCB)와 이 View의 카메라가 필요하다.
+	// 안개를 씌운 RT_HDR의 밝은 부분과 발광을 흐려 RT_BLOOM에 둔다. Render_Grade가 부른다.
+	void Render_Bloom() const;
+	// 방향광 산란을 프록셀 볼륨에 넣고 쌓는다(Render_Grade가 읽는다). 그림자(ShadowCB)와 이 View의 카메라가 필요하다.
 	void Render_Volumetric() const;
 	void Render_Group(uint32 groupIndex);
 	// 이번 View의 캐스케이드 그림자(ShadowBuffer·그림자 맵)를 셰이더에 넣는다. 디퍼드 조명과 포워드 조명이 같이 쓴다.
@@ -139,6 +151,8 @@ private:
 	mutable Bool m_VolumetricReady{ false };
 	// 이번 View에 발광(RENDERGROUP::EMISSIVE)을 RT_EMISSIVE에 그렸는가. Render_Grade가 더하고 블룸에 넣는다.
 	Bool m_GlowReady{ false };
+	// 이번 View를 RT_HDR에 그리고 있는가. Render_Grade가 View 타깃으로 되돌리며 톤맵한다.
+	Bool m_SceneTargetOpen{ false };
 	// 글리치를 시작한 시각(Get_TotalTime)·세기·길이·띠 밀림과 이번 View의 세기. 0이면 Render_Grade가 글리치 없이 그린다.
 	Float m_GlitchStart{};
 	Float m_GlitchStrength{};
@@ -176,6 +190,12 @@ private: /* Shadows: a static map baked once per level plus dynamic cascades red
 	Vector3 m_FarCascadeLight{};
 	Bool m_FarCascadeReused{ false };
 
+	// 볼류메트릭 프록셀: FROXEL_GRID 크기의 RGBA16F 3D 텍스처 둘. 주입(rgb 산란광, 소광)과 앞에서부터 쌓은 것(rgb 산란광, 투과율).
+	ComPtr<ID3D11ShaderResourceView> m_FroxelInjectSRV{ nullptr };
+	ComPtr<ID3D11UnorderedAccessView> m_FroxelInjectUAV{ nullptr };
+	ComPtr<ID3D11ShaderResourceView> m_FroxelVolumeSRV{ nullptr };
+	ComPtr<ID3D11UnorderedAccessView> m_FroxelVolumeUAV{ nullptr };
+
 	// 정적 그림자: R16_TYPELESS, D16 DSV, R16 SRV. View와 상관없이 레벨에 한 장이다.
 	ComPtr<ID3D11Texture2D> m_BakedTexture{ nullptr };
 	ComPtr<ID3D11DepthStencilView> m_BakedDSV{ nullptr };
@@ -185,6 +205,38 @@ private: /* Shadows: a static map baked once per level plus dynamic cascades red
 	Vector3 m_BakedLightDirection{};
 	size_t m_BakedSignature{};
 	Bool m_BakedReady{ false };
+
+private: /* Environment probe: 카메라 자리에서 찍은 HDR 큐브를 IBL 텍스처로 거른다. */
+	/* 여섯 면을 다 찍으면 캡처 mip을 만들고 EnvironmentShader로 prefiltered 큐브(mip마다 거칠기)와 확산 조도 큐브를 만든다.
+	   조명은 새 텍스처가 다 만들어진 뒤에 바뀐다. */
+	void Filter_Environment();
+	Bool m_IBL{ true };
+	Shared<Shader> m_EnvironmentShader{ nullptr };
+	// 캡처: RGBA16F 큐브(mip 전체, GenerateMips), 면마다 RTV, 같은 크기 D24S8 깊이.
+	array<ComPtr<ID3D11RenderTargetView>, 6> m_EnvironmentCaptureRTVs{};
+	ComPtr<ID3D11ShaderResourceView> m_EnvironmentCaptureSRV{ nullptr };
+	ComPtr<ID3D11DepthStencilView> m_EnvironmentDSV{ nullptr };
+	// prefiltered 큐브(mip마다 UAV), 확산 조도 큐브, split-sum BRDF LUT.
+	array<ComPtr<ID3D11UnorderedAccessView>, ENVIRONMENT_MIP_COUNT> m_PrefilterUAVs{};
+	ComPtr<ID3D11ShaderResourceView> m_PrefilterSRV{ nullptr };
+	ComPtr<ID3D11UnorderedAccessView> m_IrradianceUAV{ nullptr };
+	ComPtr<ID3D11ShaderResourceView> m_IrradianceSRV{ nullptr };
+	ComPtr<ID3D11ShaderResourceView> m_BRDFSRV{ nullptr };
+	// 프로브 면을 그리는 동안 true. Draw_NoClearing이 그림자·가림·SSAO·볼류메트릭과 움직이는 메시를 건너뛰고 합성까지만 그린다.
+	Bool m_EnvironmentPass{ false };
+	Bool m_EnvironmentReady{ false };	// IBL 텍스처가 한 번 이상 만들어졌다
+	Bool m_EnvironmentFrameDone{ false };	// 이번 프레임에 프로브 차례를 지났다(View가 여럿이어도 한 면)
+	uint32 m_EnvironmentFace{};			// 다음에 찍을 면(0이면 새로 찍을지 정한다)
+	// 찍기 시작한 자리와 그때의 방향광(방향, 색, 환경광)·정적 그룹. 달라지면 다시 찍는다.
+	Vector3 m_EnvironmentPosition{};
+	array<Vector4, 3> m_EnvironmentLight{};
+	size_t m_EnvironmentSignature{};
+	// 면을 그리는 동안 맡아 둔 카메라 행렬·렌더 타깃·뷰포트.
+	Matrix m_EnvironmentSavedView{}, m_EnvironmentSavedProj{};
+	array<ID3D11RenderTargetView*, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT> m_EnvironmentSavedRTVs{};
+	ID3D11DepthStencilView* m_EnvironmentSavedDSV{ nullptr };
+	D3D11_VIEWPORT m_EnvironmentSavedViewport{};
+	UINT m_EnvironmentSavedViewportCount{};
 
 private: /* Occlusion: 화면 패스 깊이를 OCCLUSION_DEPTH_BLOCK 칸마다 가장 먼 값으로 줄여 CPU에서 읽는다. */
 	struct OCCLUSION_VIEW
@@ -218,6 +270,8 @@ private: /* For DefShader */
 	Shared<Shader> m_Shader{ nullptr };
 	// 화면 후처리(볼류메트릭 라이트, 화면 보정): POSTPROCESS 패스, PostProcessCB.
 	Shared<Shader> m_PostShader{ nullptr };
+	// 화면 블룸: BLOOM 패스, PostProcessCB(블룸 세기·발광·안개).
+	Shared<Shader> m_BloomShader{ nullptr };
 	Shared<VIBuffer_Rect> m_Buffer{ nullptr };
 
 public:
@@ -265,6 +319,8 @@ private:
 
 	// Ctrl+F1 MRT 미리보기는 필요할 때만 켠다.
 	Bool m_ShowRenderTargets{ false };
+	// 같은 프레임 비교: 참조 패스가 MRT_COMPARE에 그린 뒤 맞춰 볼 렌더 타깃을 둔다. 없으면 차이 타일을 비운다. 프레임마다 지운다.
+	mutable const wstring* m_CompareTarget{ nullptr };
 
 	array<uint32, SHADOW_CASCADE_COUNT> m_CascadeDraws{}, m_LastCascadeDraws{};
 	array<Float, SHADOW_CASCADE_COUNT> m_CascadeMs{}, m_LastCascadeMs{};

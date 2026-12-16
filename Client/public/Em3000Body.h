@@ -158,7 +158,9 @@ private:
 	static constexpr Float VoiceVolume = 3.f;
 	static constexpr Float VoiceNear = 25.f;
 	static constexpr uint32 MixerLaughEvery = 3;		// MIXING laps (76 frames each) between laughs over the 10 s spin
-	static constexpr Float StompLandRadius = 6.5f;		// the 1500 landing's disc (seq AttackTrack, see the notify)
+	// The 1500 landing's disc. The seq boxes (see the notify) cover 6 m out to 8.5 m at their corners; 8 m so a player
+	// beside the skirt or a step outside it is still caught.
+	static constexpr Float StompLandRadius = 8.f;
 
 public:
 	static Shared<Em3000Body> Create(const ComPtr<ID3D11Device>& device, const ComPtr<ID3D11DeviceContext>& context);

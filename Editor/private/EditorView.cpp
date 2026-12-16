@@ -48,7 +48,6 @@ namespace
 		};
 		for (const Engine::RenderTargetDebugTile& tile : Engine::RenderTargetDebugTiles)
 			drawLabel(tile);
-		drawLabel(Engine::ShadowMapDebugTile);
 #else
 		(void)view; (void)imageMin; (void)imageSize;
 #endif

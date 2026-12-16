@@ -85,7 +85,7 @@ private:
 	static constexpr Float SpotInner = 10.f;
 	static constexpr Float SpotOuter = 20.f;
 	static constexpr Float SpotRange = 18.f;
-	static constexpr Float SpotBeam = 0.02f;		// beam scattering (1/m), as em3000's stage spots
+	static constexpr Float SpotBeam = 0.08f;		// beam scattering (1/m), as em3000's stage spots
 
 public:
 	static Shared<Emb001> Create(const ComPtr<ID3D11Device>& device, const ComPtr<ID3D11DeviceContext>& context);
