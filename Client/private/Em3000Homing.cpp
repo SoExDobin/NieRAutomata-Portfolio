@@ -14,8 +14,6 @@ Em3000Homing::Em3000Homing(const Em3000Homing& rhs) : GameObject{ rhs } {}
 
 HRESULT Em3000Homing::Initialize_Prototype()
 {
-	// Pl0000::TryEvade refuses a dash evasion when the attacker is on the Bullet layer, so this attack hands itself in as
-	// the attacker: it has to be avoided by moving or jumping, not dodged.
 	m_LayerMask.Set_Layer(L"Bullet");
 	return GameObject::Initialize_Prototype();
 }
@@ -55,8 +53,6 @@ void Em3000Homing::Update(Float timeDelta)
 	const Vector3 aim = target ? target->Get_Transform()->Get_Position() + Vector3{ 0.f, ChestHeight, 0.f } : Vector3::Zero;
 	if (m_Age > RiseTime && target)
 	{
-		// Turn toward the chest by at most TurnRate this frame, speeding up to the homing speed. The shot must also sink
-		// a little more steeply every moment it homes, so one the player keeps dodging ends up in the floor.
 		Vector3 heading = m_Velocity;
 		heading.Normalize();
 		Vector3 wanted = aim - m_Position;

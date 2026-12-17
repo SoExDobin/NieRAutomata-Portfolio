@@ -12,8 +12,6 @@
 
 namespace
 {
-	// Ctrl+F1 "MRT Preview" draws its tiles into the view texture in view pixels (Engine::RenderTargetDebugTiles);
-	// name each tile on top of the ImGui image so it is clear which render target is which.
 	void Draw_RenderTargetLabels(ID3D11ShaderResourceView* view, const ImVec2& imageMin, const ImVec2& imageSize)
 	{
 #ifdef _DEBUG
@@ -48,7 +46,6 @@ namespace
 		};
 		for (const Engine::RenderTargetDebugTile& tile : Engine::RenderTargetDebugTiles)
 			drawLabel(tile);
-		drawLabel(Engine::ShadowMapDebugTile);
 #else
 		(void)view; (void)imageMin; (void)imageSize;
 #endif
@@ -74,8 +71,6 @@ void EditorView::Render(Bool isResize) {
 }
 
 void EditorView::RenderView(Bool isResize) {
-	// One view: the editor camera while editing or paused (picking, gizmo, drops), the game camera while playing
-	// (EditorManager::Render).
 	auto srvView = GAME_INSTANCE->Get_OffScreenSRV(0);
 	const Bool playing = EDITOR->Get_State() == EDITOR_STATE::PLAY;
 
@@ -87,7 +82,6 @@ void EditorView::RenderView(Bool isResize) {
 		Bool canPlay = (EDITOR->Get_State() == EDITOR_STATE::STOP);
 		Bool isPlayDisabled = canPlay && loadFinished;
 #ifdef _DEBUG
-		// A scene capture run (EditorApp::Update_SceneCapture) may hold a scratch scene; Play saves the level file first.
 		wchar_t captureTag[64]{};
 		size_t captureLength = 0;
 		if (0 == _wgetenv_s(&captureLength, captureTag, L"NIER_SCENE_CAPTURE") && 0 != captureTag[0])
@@ -477,8 +471,6 @@ void EditorView::Update_ImGuizmo(ImVec2 viewport, ImVec2 imageStartPos)
 	m_WasUsingGizmo = ImGuizmo::IsUsing();
 }
 
-/* Draws the selected object's +Z (look) axis, the direction a DirectionalLight shines along,
-   so rotations can be checked against the scene. Length stays constant on screen. */
 void EditorView::Draw_ForwardAxis(const Matrix& world, const Matrix& view, const Matrix& proj,
 	ImVec2 viewport, ImVec2 imageStartPos)
 {

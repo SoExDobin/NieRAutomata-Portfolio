@@ -645,7 +645,6 @@ namespace
 		return S_OK;
 	}
 
-	// Stage totals for the "[Load]" log lines, used to compare loading times (the logger is Debug-only).
 	Float Elapsed_Seconds(std::chrono::steady_clock::time_point start)
 	{
 		return std::chrono::duration<Float>(std::chrono::steady_clock::now() - start).count();
@@ -688,7 +687,6 @@ HRESULT ClientSettingManager::Load_Textures_FromJson(LEVEL baseLevel) const
 	file >> json;
 	file.close();
 
-	// Settings are read serially into a list, then the files load in parallel on JobManager workers.
 	struct TEXTURE_LOAD_ITEM
 	{
 		wstring tag;
@@ -723,7 +721,6 @@ HRESULT ClientSettingManager::Load_Textures_FromJson(LEVEL baseLevel) const
 
 		wstring fullTexturePath = m_ResourcePath + relativePath;
 
-		// Parallel loads finish in any order, so a repeated tag would register nondeterministically.
 		if (!tags.insert(tag).second)
 		{
 			LOG_ERROR(L"Duplicate Texture tag '{}' at level {} in TextureSettings.json", tag, ETOI(level));
@@ -861,7 +858,6 @@ HRESULT ClientSettingManager::Load_Model_FromJson(LEVEL baseLevel) const
 	file >> json;
 	file.close();
 
-	// Settings are read serially into a list, then the models load in parallel on JobManager workers.
 	struct MODEL_LOAD_ITEM
 	{
 		wstring tag;
@@ -869,7 +865,7 @@ HRESULT ClientSettingManager::Load_Model_FromJson(LEVEL baseLevel) const
 		Matrix preTransform;
 		filesystem::path materialSettingsPath;
 		uintmax_t fileSize{};
-		wstring replacedTag;	// optional "replaces": another stage's model this one stands in for here
+		wstring replacedTag;
 	};
 	vector<MODEL_LOAD_ITEM> items;
 	unordered_set<wstring> tags;
@@ -886,7 +882,6 @@ HRESULT ClientSettingManager::Load_Model_FromJson(LEVEL baseLevel) const
             continue;
 		
 		wstring tag = Helper::To_wString(item["tag"].get<string>());
-		// Parallel loads finish in any order, so a repeated tag would register nondeterministically.
 		if (!tags.insert(tag).second)
 		{
 			LOG_ERROR(L"Duplicate Model tag '{}' at level {} in ModelSettings.json", tag, ETOI(level));
@@ -934,8 +929,6 @@ HRESULT ClientSettingManager::Load_Model_FromJson(LEVEL baseLevel) const
 			vScale.z = item["scale"].value("z", 1.f);
 		}
 
-		// 월드 행렬 생성 (Scale * Rotation * Translation)
-		// Rotation은 오일러(Degree) -> Radian 변환 후 YawPitchRoll로 생성
 		Matrix matWorld = Matrix::CreateScale(vScale) * 
 						  Matrix::CreateFromYawPitchRoll(XMConvertToRadians(vRot.y), XMConvertToRadians(vRot.x), XMConvertToRadians(vRot.z)) * 
 						  Matrix::CreateTranslation(vPos);
@@ -1037,8 +1030,6 @@ HRESULT ClientSettingManager::Load_Shader() const
 
 	const auto loadStart = std::chrono::steady_clock::now();
 
-	// Files are listed serially, then the effects compile in parallel on JobManager workers.
-	// The engine picks each file's input layout and tag from its name and logs a failed one.
 	vector<wstring> paths;
 	for (const auto& entry : filesystem::recursive_directory_iterator(m_ShaderPath))
 		if (entry.is_regular_file() && entry.path().extension() == L".hlsl")

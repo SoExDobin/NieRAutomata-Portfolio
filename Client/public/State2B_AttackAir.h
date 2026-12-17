@@ -14,8 +14,6 @@ public:
 	~State2B_AttackAir() override = default;
 
 public:
-	// LIGHT: left-click air combo that hovers. PLUNGE: homing plunge, the right-click heavy one or the small sword's stab
-	// that ends the air combo. FALL: combo finished, falls until landing.
 	enum class AIR_MODE { LIGHT, PLUNGE, FALL };
 
 protected:
@@ -28,7 +26,6 @@ public:
 	void StateExitInvoke() override;
 
 protected:
-	// The right click in the air: 2B's homing plunge. A2 rises with a spin instead (StateA2_AttackAir).
 	virtual void Begin_HeavyDown();
 	void Begin_LightCombo();
 
@@ -56,10 +53,8 @@ private:
 	// Machines hanging this close to the plunge go down with it.
 	const Float n_SlamRadius{ 3.f };
 	const Float n_SlamHeight{ 4.f };
-	// Both plunges hop up first (0.4 m at gravity 80) and stab down from there, so the slammed machine is under the sword.
 	const Float n_PlungeLift{ 8.f };
 
-	// Animation_Documentation_Automata.xlsx, Small Sword Light Air 1~5 (0130/0131/0130/0131/0132).
 	const uint32 LIGHT_AIR_BODY[5] = {
 		ETOI(Pl0000::PL0000_STATE::LIGHT_AIR1),
 		ETOI(Pl0000::PL0000_STATE::LIGHT_AIR2),

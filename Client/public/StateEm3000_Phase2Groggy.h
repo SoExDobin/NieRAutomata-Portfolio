@@ -3,8 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Phase 2 rest once its puppets are all down: the spots turn blue and the boss stands still (1000) open to attack for a
-// while, then screams the next ones down (StateEm3000_Puppet).
 class CLIENT_DLL StateEm3000_Phase2Groggy final : public StateEm3000
 {
 public:

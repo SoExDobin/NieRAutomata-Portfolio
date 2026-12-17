@@ -23,7 +23,6 @@ public:
     Bool Request_LevelChange(LEVEL nextLevel);
 
 private:
-	// Which gameplay stage this is (GAMEPLAY, AMUSEMENT_PARK, ...); it loads LevelData_<level>.json.
 	LEVEL m_Level{ LEVEL::GAMEPLAY };
     LEVEL m_NextLevel{ LEVEL::LEVEL_END };
     Shared<LoadingFadeIn> m_Fade;

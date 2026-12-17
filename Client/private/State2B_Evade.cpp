@@ -305,7 +305,6 @@ Bool State2B_Evade::TryEvade_FromDash()
 	if (progress >= 0.75f)
 		return false;
 
-	// In the air the dash runs on (the evade clips step along the floor); the rest of the perfect dodge is the same.
 	if (!m_InAir)
 	{
 		switch (m_DashDir)

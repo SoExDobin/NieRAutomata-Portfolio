@@ -3,8 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Phase 2 jump stomp (1500). Stomps again while the player stays close and a puppet is still up; with them all down it
-// rests (phase 2 groggy) once the stomp has landed and ended.
 class CLIENT_DLL StateEm3000_Stomp final : public StateEm3000
 {
 public:

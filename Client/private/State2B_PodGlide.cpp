@@ -15,8 +15,6 @@ State2B_PodGlide::State2B_PodGlide(const wstring& tag, const Shared<Pl0000>& own
 
 Bool State2B_PodGlide::StateEnterInvoke()
 {
-	// The jump keeps its momentum; gravity is given back on exit after Update has switched it off. It is saved there, not
-	// here: the previous state's exit runs after this enter and may still set it (the air combo hovers with none).
 	m_IsDescending = false;
 
 	m_Body.lock()->Set_Animation(ETOI(Pl0000::PL0000_STATE::POD_GRAB), 0.1f, false);
@@ -29,7 +27,6 @@ void State2B_PodGlide::Update(Float timeDelta)
 {
 	auto movement = m_Movement.lock();
 
-	// Jump owns both the fall after letting go and the landing, which keeps the move state the jump started from.
 	if (movement->Is_Grounded() || m_Input.lock()->Is_NoneOrUp(UBYTE(DIKEYBOARD_SPACE)))
 	{
 		m_States.lock()->Change_State(Pl0000::PL0000_STATE::JUMP);
@@ -39,7 +36,6 @@ void State2B_PodGlide::Update(Float timeDelta)
 	if (m_States.lock()->Change_State(Pl0000::PL0000_STATE::LEDGE))
 		return;
 
-	// Once the jump has spent its rise and the fall reaches glide speed, gravity is switched off for a constant slow fall.
 	if (!m_IsDescending && movement->Get_VerticalVelocity() <= -n_GlideFallSpeed)
 	{
 		m_IsDescending = true;

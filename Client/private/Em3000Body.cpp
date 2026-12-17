@@ -90,8 +90,6 @@ HRESULT Em3000Body::Initialize(void* arg)
 	}
 
 	m_Model->Set_LocalRootNode(m_RootBoneIndex);
-	// The singer's chest, where the homing lasers leave from: bone5 (5.7 m up at rest), where both clavicles branch off the
-	// spine. bone6 and bone7 above it are the neck and bone16 the head.
 	m_ChestBoneIndex = m_Model->Get_BoneIndexByName("bone5");
 	m_MuzzleBoneIndex = m_Model->Get_BoneIndexByName("bone773");
 	if (m_MuzzleBoneIndex == -1)
@@ -107,8 +105,6 @@ HRESULT Em3000Body::Begin()
 {
 	if (const Shared<GameObject> owner = Get_Owner())
 		m_BodyAttack = static_pointer_cast<MonsterAOE>(owner->Find_Child(L"Em3000CenterAoe"));
-	// The skirt's hit volume starts off and only switches on for the front stomp and the blade mixer. Left on, it hurt a
-	// player touching the idle boss and set off Pl0000EvadeChecker's perfect dodge in front of it.
 	Set_BodyAttack(false);
 	return S_OK;
 }
@@ -174,8 +170,6 @@ void Em3000Body::Fire_Homing(Float timeDelta)
 		? (m_Model->Get_BoneMatrix(m_ChestBoneIndex) * m_CombinedWorldMatrix).Translation()
 		: position + Vector3{ 0.f, 5.f, 0.f };
 	const Vector3 look = owner->Get_Transform()->Get_Look();
-	// The shots leave in turn across a tight fan over the front (the boss faces the player), all tipped steeply up, so
-	// they come in one after another from one side instead of closing in from every direction.
 	const Float yaw = atan2f(look.x, look.z) +
 		XMConvertToRadians(-HomingSpread * 0.5f + HomingSpread * index / (HomingCount - 1));
 	Em3000Homing::EM3000_HOMING_DESC desc{};
@@ -192,9 +186,6 @@ void Em3000Body::Burst_Rings() const
 	const Shared<Monster> owner = Cast<Monster>(Get_Owner());
 	if (!owner) return;
 
-	// Reference video 1:40.5-1:47.5: a ring flashes out of the head about every 0.7 s, seven in all. Each opens out wider
-	// than the last while it falls, so they land and burst one after another, from just outside the skirt (2.8 m at
-	// idle) out to the inside wall of the amusement park's theatre dome (G11716, about 25 m); the wider ones fly longer.
 	EmRing::EM_RING_DESC desc{};
 	desc.mode = EmRing::MODE::BURST;
 	desc.target = owner->Get_Target();
@@ -443,7 +434,6 @@ HRESULT Em3000Body::Render()
 
 void Em3000Body::Submit_RenderGroup()
 {
-	// Also runs in edit mode, where Late_Update does not: keep the mesh on the owner's transform.
 	m_Transform->Update_WorldMatrix();
 	Update_CombineWorldMatrix(*m_Transform->Get_WorldMatrixPtr());
 	// The boss object stays; once its pieces have dissolved there is nothing left to draw.
@@ -501,8 +491,6 @@ HRESULT Em3000Body::Ready_Components()
 			return E_FAIL;
 	}
 
-	// The skirt: its bell has a 2.75 m radius at the hem and narrows to 1.2 m at the 4.4 m waist. The upper body has its
-	// own sphere (Em3000UpperHitBox). In phase 1 the skirt turns Pod shots aside (Em3000::Deflects).
 	SphereCollider::SPHERE_COLLIDER_DESC sphereDesc{};
 	sphereDesc.radius = 2.7f;
 	sphereDesc.offset = Vector3{ 0.f, 1.6f, 0.f };
@@ -531,7 +519,6 @@ HRESULT Em3000Body::Ready_AnimationNotify()
 	// Her voice and howl louder and heard farther (Play_Voice).
 	auto playVoice = [this](const tChar* tag) { Play_Voice(tag); };
 
-	// Frames are 60 per second. Front stomp lands at 65; the howitzer volleys follow the 05c1 skirt pulses.
 	m_Model->Add_AnimNotify(ETOI(anim::FRONT_STOMP), {
 		notify{ L"em3000_skirt_open", 0.f, [playSound]() { playSound(L"em3000_skirt_open"); } },
 		notify{ L"em3000_vo_m_atk", 0.f, [playVoice]() { playVoice(L"em3000_vo_m_atk"); } },
@@ -553,17 +540,12 @@ HRESULT Em3000Body::Ready_AnimationNotify()
 		notify{ L"Howitzer6", 270.f, [this]() { Fire_Howitzer(3.f); } },
 		notify{ L"Howitzer7", 320.f, [this]() { Fire_Howitzer(12.f); } },
 	});
-	// The first ring flashes out of the head at 112 (reference video 1:40.5). 0560 seq puts em3000_EMP_around_shot (4 s)
-	// there too, but on its own it sounded wrong at the throw: each ring sounds as it bursts instead (EmRing burstSound).
 	m_Model->Add_AnimNotify(ETOI(anim::RING_THROW), {
 		notify{ L"em3000_vo_h_charge", 0.f, [playVoice]() { playVoice(L"em3000_vo_h_charge"); } },
 		notify{ L"em3000_EMP_around_shot_charge", 55.f, [playSound]() { playSound(L"em3000_EMP_around_shot_charge"); } },
 		notify{ L"em3000_vo_sing", 112.f, [playVoice]() { playVoice(L"em3000_vo_sing"); } },
 		notify{ L"Ring_Burst", 112.f, [this]() { Burst_Rings(); } },
 	});
-	/* 1500 seq AttackTrack: the landing hitboxes at 1.42-1.58 s, four 6 x 1 x 6 half-extent boxes on the root turned 0,
-	   23, 45 and 69 degrees (about a 6.5 m disc) from 1.5 s, and a 3 x 1 x 3 one on the drum (bone773) from 1.42 s. The
-	   skirt's sphere grown to the disc stands in for them over the whole span. */
 	m_Model->Add_AnimNotify(ETOI(anim::JUMP_STOMP), {
 		notify{ L"em3000_jump_stomp_start", 0.f, [playSound]() { playSound(L"em3000_jump_stomp_start"); } },
 		notify{ L"em3000_vo_h_charge_atk", 31.f, [playVoice]() { playVoice(L"em3000_vo_h_charge_atk"); } },
@@ -602,8 +584,6 @@ HRESULT Em3000Body::Ready_AnimationNotify()
 		notify{ L"em3000_knife_atk_start", 37.f, [playSound]() { playSound(L"em3000_knife_atk_start"); } },
 		notify{ L"em3000_vo_m_atk", 37.f, [playVoice]() { playVoice(L"em3000_vo_m_atk"); } },
 	});
-	// The whirr (em3000_knife_atk_loop) is held over the whole spin by StateEm3000_Melee; she laughs on the first lap and
-	// every MixerLaughEvery laps after it.
 	m_Model->Add_AnimNotify(ETOI(anim::MIXING), {
 		notify{ L"em3000_vo_laugh", 74.f, [this, playVoice]() { if (0 == m_LoopLaps++ % MixerLaughEvery) playVoice(L"em3000_vo_laugh"); } },
 	});
@@ -722,7 +702,6 @@ HRESULT Em3000Body::Ready_AnimationNotify()
 		notify{ L"em3000_step", 84.f, [playSound]() { playSound(L"em3000_step"); } },
 		notify{ L"em3000_step_move", 84.f, [playSound]() { playSound(L"em3000_step_move"); } },
 	});
-	// e001 seq SeTrack (s × 60): the jets light with steam and the skirt opening, hum while it hovers and die on landing.
 	m_Model->Add_AnimNotify(ETOI(anim::HOVER_IN), {
 		notify{ L"em3000_hover_steam", 20.f, [playSound]() { playSound(L"em3000_hover_steam"); } },
 		notify{ L"em3000_skirt_open", 20.f, [playSound]() { playSound(L"em3000_skirt_open"); } },

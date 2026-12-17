@@ -55,8 +55,6 @@ void Pl0000Movement::Update_Movement(Float timeDelta)
 
 	Shared<Transform> ownerTransform = m_Owner.lock()->Get_Transform();
 
-	/* 루트 모션은 이번 프레임에 모델이 움직인 거리(모델 공간)라 timeDelta를 다시 곱하지 않는다.
-	   수평만 쓰고 수직은 중력·점프가 맡는다. 난간 오르기만 클립의 상승을 난간 높이에 맞춰 쓴다. */
 	const auto owner = static_pointer_cast<Pl0000>(m_Owner.lock());
 	Vector3 rootDelta = owner->Get_BodyModelTransform().position;
 	const Bool followsClipRise = m_CurrentMoveData.rootMotionRise > 0.f;

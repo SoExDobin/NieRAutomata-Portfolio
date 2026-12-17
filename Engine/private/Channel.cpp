@@ -118,8 +118,6 @@ void Channel::Update_Velocity(const TRANSFORM_FRAME& currentFrame, Float current
 	{
 		if (currentTrackPosition < m_PrevTrackPosition && m_KeyFrames && !m_KeyFrames->empty())
 		{
-			/* 루프가 한 바퀴 돌았다. 이전 위치에서 마지막 키까지 간 거리와 첫 키에서 지금까지 간 거리를 더해
-			   경계 프레임의 이동도 빠짐없이 준다. 새로 재생할 때는 Set_Progress가 상태를 지워 여기 오지 않는다. */
 			m_Transformation.position = (m_KeyFrames->back().position - m_PrevTransform.position) +
 				(currentFrame.position - m_KeyFrames->front().position);
 			m_PrevTransform = currentFrame;

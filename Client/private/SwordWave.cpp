@@ -14,27 +14,16 @@
 
 namespace
 {
-	// SwordWave.model holds three meshes. Mesh 0, the trail, is ef0901 baked with XZ x12 (outer radius 1.36); it is flat
-	// (Y +-0.00065), so only the XZ scale shows. The converter mirrors Z, so in model space the crescent's wide end lies
-	// at -108.8 degrees about Y and its thin tail runs on toward +80. The wide end leads the swing; the tail lies along
-	// the path behind it.
 	const Vector3 WaveWideEnd{ -0.3223f, 0.f, -0.9466f };
 	const Vector3 WaveTailSide{ 0.9466f, 0.f, -0.3223f };
-	// The trail wpf000.eff/111 is sc(20, 12): drawn at 20/12 (radius 2.27 m, matching the ~2 m refraction arc in-game).
 	constexpr Float TrailScale = 20.f / 12.f;
-	// Mesh 1, the flying wave, is a thick glass crescent made to match the in-game captures (ef0901 with core.eff/595's
-	// textures only read as thin brush strokes). It is a U: a half circle (outer radius 1.15) with its middle at +X,
-	// convex side first, and straight legs running 0.7 m back (-X) from both ends; the wide lead end is at -Z.
 	const Vector3 WaveArcMiddle{ 1.f, 0.f, 0.f };
 	const Vector3 WaveTowardWide{ 0.f, 0.f, -1.f };
-	// Hit box in model space around the U (x -0.7..1.15, z -1.15..1.15), thickened so it can hit.
 	const Vector3 WaveBoxCenter{ 0.225f, 0.f, 0.f };
 	const Vector3 WaveBoxExtents{ 0.925f, 0.35f, 1.15f };
-	// Mesh 2 holds glass shards, no longer drawn: the torn slash crescents below took their place.
 	constexpr uint32 TrailMesh = 0;
 	constexpr uint32 WaveMesh = 1;
 
-	// The swing turns about the chest; the plane is known once the tip has turned this far or the time is up.
 	constexpr Float WavePivotHeight = 1.1f;
 	constexpr Float WaveLaunchSweep = 0.9f;		// radians
 	constexpr Float WaveMinSweep = 0.3f;
@@ -43,25 +32,18 @@ namespace
 	constexpr Float WaveLifetime = 0.6f;
 	constexpr Float WaveFadeInTime = 0.04f;
 	constexpr Float WaveFadeOutFrom = 0.85f;	// of the lifetime
-	constexpr Float WaveWearFrom = 0.3f;		// of the lifetime: from here the glass wears away until none is left
+	constexpr Float WaveWearFrom = 0.3f;
 	constexpr Float WaveHitEndTime = 0.5f;
 	constexpr Float WaveSpeed = 32.f;
-	constexpr Float WaveLaunchAhead = 1.5f;		// it leaves this far in front of the chest, its legs clear of 2B
+	constexpr Float WaveLaunchAhead = 1.5f;
 	constexpr Float WaveGrowth = 0.35f;			// extra scale over the flight
-	constexpr Float WaveWhite = 0.75f;			// GlassWave: scale of the crumpled white (rim, creases, faces)
+	constexpr Float WaveWhite = 0.75f;
 	constexpr Float WaveRefraction = 2.5f;		// GlassWave: scale of how far it bends the scene behind it
 	constexpr Float WaveEmissive = 0.85f;		// GlassGlow: strength of the light added over it
-	constexpr Float WaveGlowSpread = 0.35f;		// GlassGlow: metres the glowing shell swells past the band's edges
-	// SlashArcLine: the white streaks of coreeff 007/5 along the wave's convex side, its thick end toward the lead, in a
-	// soft shimmering haze of 007/6 that makes it dreamlike.
+	constexpr Float WaveGlowSpread = 0.35f;
 	constexpr Float WaveLineTurn = 35.f;		// degrees
 	constexpr Float WaveLine = 1.f;
 	constexpr Float WaveHaze = 0.45f;
-	// What the wave sheds (SlashArc): torn sheets of coreeff 007/3 and 007/4 (in turn), one about every EchoSpacing
-	// seconds of its flight (jittered) until it starts to fade. Each goes on at EchoDrift of the wave's speed, so they
-	// trail it as a short tunnel, swelling by EchoSpread, rising or sinking a little, tearing further and softening from
-	// a grey sheet with white torn edges into faint smoke, and is gone after EchoLifetime. EchoTurns (degrees) lay each
-	// image's arc along the U, its thick end toward the lead, each a little differently.
 	constexpr Float EchoSpacing = 0.03f;
 	constexpr Float EchoSpawnEnd = WaveLifetime * 0.75f;
 	constexpr Float EchoLifetime = 0.35f;
@@ -75,8 +57,6 @@ namespace
 	constexpr Float EchoRefraction = 0.8f;
 	constexpr Float EchoInk = 0.2f;
 	constexpr Float EchoWhite = 1.4f;
-	// The swing's trail, wpf000.eff/111: the same crescent left where it was swung, refraction only (TSN 004/2,
-	// distortion 1.1), fading out.
 	constexpr Float TrailLifetime = 0.35f;
 	constexpr Float TrailRefraction = 1.1f;
 	constexpr Float TrailSmudge = 0.35f;		// the trail's refraction dims the scene up to this much
@@ -160,8 +140,6 @@ void SwordWave::Launch(const Vector3& pivot, const Vector3& tip)
 	facing.y = 0.f;
 	if (facing.LengthSquared() < 1e-6f) return;
 	facing.Normalize();
-	// Rows map model axes (an arc direction, the way along it toward the wide end, their Y) onto a plane's; both sets
-	// are right-handed alike. In the swing plane the blade moves along n x direction, toward the wide end.
 	const auto toPlane = [](const Vector3& modelArc, const Vector3& modelLead, const Vector3& direction, const Vector3& planeNormal) {
 		const Vector3 lead = planeNormal.Cross(direction);
 		return Matrix{ modelArc, modelLead, modelLead.Cross(modelArc) }.Transpose() * Matrix{ direction, lead, lead.Cross(direction) };
@@ -172,9 +150,6 @@ void SwordWave::Launch(const Vector3& pivot, const Vector3& tip)
 	if (blade.LengthSquared() < 1e-6f) return;
 	blade.Normalize();
 	m_TrailMatrix = Matrix::CreateScale(TrailScale) * toPlane(WaveWideEnd, -WaveTailSide, blade, normal) * Matrix::CreateTranslation(pivot);
-	// The wave lies across its flight as the swing that threw it: a horizontal swing throws it flat with its arc's
-	// middle to the front, and the swing's data roll turns it about the facing (diagonal swings lean it). Without data
-	// it lies in the measured swing plane, its middle toward the facing as seen in that plane.
 	if (m_Roll)
 		m_Orientation = toPlane(WaveArcMiddle, WaveTowardWide, facing, Vector3::UnitY) *
 			Matrix::CreateFromAxisAngle(facing, XMConvertToRadians(*m_Roll));
@@ -249,9 +224,6 @@ HRESULT SwordWave::Render()
 		FAILED(m_Texture->Bind_ShaderResourceView(m_Shader, "g_SlashArcMap2", 6)) ||
 		FAILED(GAME_INSTANCE->Bind_RenderTarget_ShaderResource(m_Shader, SceneMap, RT_SCENE)) ||
 		FAILED(m_Shader->Bind_RawValue("g_EffectTime", &m_Age, sizeof(Float)))) return E_FAIL;
-	// All draw over the scene copy: the trail's refraction, then the glass wave (refraction and white in one pass), its
-	// emissive light added over a swollen shell of it, its streaks and haze, and the torn sheets it sheds blended over
-	// it (the newest, nearest the wave, first). The glass wears away over the flight.
 	const Float t = std::min(m_Age / WaveLifetime, 1.f);
 	const Float wear = std::clamp((t - WaveWearFrom) / (1.f - WaveWearFrom), 0.f, 1.f);
 	if (FAILED(Draw(TrailMesh, "SlashDistortion", m_TrailMatrix, Vector4{ TrailRefraction, TrailSmudge, 0.f, m_TrailOpacity })) ||
@@ -308,8 +280,6 @@ void SwordWave::OnCollisionStay(const Shared<Collider>& ownCollider, const Share
 	damageInfo.groggyWeight = 50;
 	damageInfo.knockbackForce = 1.f;
 	damageInfo.hitPosition = targetCollider->ClosestPoint(ownCollider->Get_Pivot());
-	// The cut and its sparks run along the wave the way the swing that threw it moved: across the flight, toward the
-	// wide end (the blade's sweep, as a sword hit's).
 	Vector3 sweep = Vector3::TransformNormal(WaveTowardWide, m_Orientation);
 	if (sweep.LengthSquared() > 0.000001f)
 	{

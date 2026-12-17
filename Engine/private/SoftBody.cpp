@@ -14,7 +14,6 @@ namespace
 	// NieR 천 값은 60fps 한 프레임 기준이다(속도 유지율, 프레임² 당 중력).
 	constexpr Float SOURCE_FPS{ 60.f };
 	constexpr Float GRAVITY{ 9.81f };
-	// clw 바람 세기에 곱한다. 원작 값 그대로면 머리카락이 붕 떠서 절반으로 줄였다(2026-10-30 사용자 판정). Inspector Wind는 이 위에 곱한다.
 	constexpr Float WIND_RATE{ 0.5f };
 	// 바람 세기가 영역 출발점에서 바깥으로 이 파장(m)·속도(m/s)로 물결쳐 지나간다. 다발 안에서도 세기가 달라 빳빳하게 밀리지 않는다.
 	constexpr Float WIND_WAVE_LENGTH{ 0.5f };

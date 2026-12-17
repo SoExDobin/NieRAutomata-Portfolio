@@ -38,7 +38,6 @@ public:
 
 public:
 	void Fire_Bullet(const Vector3& aimPosition);
-	// A park visitor's salute: a firework shell from the barrel into the level's Firework sky (Firework::Launch).
 	void Fire_Firework();
 
 public:
@@ -56,15 +55,12 @@ public:
 	void Submit_RenderGroup() override;
 
 public:
-	// Death: the hit box and every attack volume stop colliding (an attack cut short never reaches its off notify).
 	void Off_Colliders() const;
-	// Death burst: the pose freezes and the bone-driven parts scatter and vanish (Shader_VtxAnimMesh pass Shatter).
-	// Death: glowing fissures spread over the body until it bursts (Shader_VtxAnimMesh pass Crack, WORLDUI).
 	void Begin_Crack() { if (m_CrackTime < 0.f) m_CrackTime = 0.f; }
 	// Returns the world point the pieces fly out from.
 	Vector3 Begin_Shatter();
 	Float Get_ShatterTime() const { return m_ShatterTime; }
-	static constexpr Float ShatterDuration = 1.5f;	// fly, land and dissolve (Shader_VtxAnimMesh g_ShatterDuration)
+	static constexpr Float ShatterDuration = 1.5f;
 	void OnCollisionEnter(const Shared<Collider>& ownCollider, const Shared<Collider>& targetCollider) override;
 	void OnCollisionStay(const Shared<Collider>& ownCollider, const Shared<Collider>& targetCollider) override;
 	void OnCollisionExit(const Shared<Collider>& ownCollider, const Shared<Collider>& targetCollider) override;
@@ -80,9 +76,9 @@ private:
 	int32 m_GunBoneIndex{ -1 };
 	Float m_ShatterTime{ -1.f };	// < 0 while intact
 	Float m_CrackTime{ -1.f };		// < 0 while unharmed
-	Float m_TellAge{ -1.f };		// since the last telegraph, < 0 when none is running (EmTelegraph::Eye_Color)
+	Float m_TellAge{ -1.f };
 	const Float n_CrackSpreadTime{ 1.f };
-	vector<vector<Vector4>> m_PartCenters;	// per mesh, Model::Get_MeshPartCenters (Shader g_PartCenters[256])
+	vector<vector<Vector4>> m_PartCenters;
 	Vector3 m_ShatterCenter{};
 	Shared<Shader>			m_Shader{ nullptr };
 	Shared<Model>			m_Model{ nullptr };

@@ -17,7 +17,6 @@ namespace Engine
 {
 	class Object;
 
-	// RuntimeTypeId of every reflected type, Engine and Client alike. Process-local, never saved.
 	template <typename T>
 	constexpr RuntimeTypeId Make_RuntimeTypeId() noexcept
 	{
@@ -86,7 +85,6 @@ namespace Engine
 		}
 	};
 
-	// One row of a TAG_COUNT_LIST: an asset tag (the property's AssetType) and how many of it.
 	struct TagCount final
 	{
 		std::wstring tag;
@@ -162,8 +160,6 @@ namespace Engine
 		std::vector<ReflectedEnumValue> values;
 	};
 
-	// Engine_RTTR_Metadata.h key + value. Registry normalizes these into info the same way it reads
-	// Engine RTTR metadata, and rejects unknown keys or wrong value types.
 	using ReflectedMetadata = std::vector<std::pair<std::string, ReflectionValue>>;
 
 	struct ReflectedPropertyDescriptor final
@@ -178,7 +174,6 @@ namespace Engine
 	{
 		ReflectedTypeInfo info;
 		ReflectedMetadata metadata;
-		// Lets Registry find an object's type without RTTR: exact C++ type, then is-a for unregistered subclasses.
 		const std::type_info* cppType{};
 		Bool(*isInstance)(const Object&){};
 		std::function<Shared<Object>()> createPrototype;

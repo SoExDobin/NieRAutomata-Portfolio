@@ -30,6 +30,7 @@ public:
 	HRESULT Load_Shader(uint32 levIndex, const tChar* shaderPath, const D3D11_INPUT_ELEMENT_DESC* elements, uint32 numElements, const wstring& descriptionTag);
 	// Shader_<VtxLayout>[_<Variant>].hlsl: the file name picks the input layout and the tag.
 	HRESULT Load_Shader(uint32 levIndex, const tChar* shaderPath);
+	HRESULT Bind_NoiseTextures(const Shared<Shader>& shader) const;
 	Shared<Shader> Get_Shader(uint32 levIndex, const tChar* vertexTag);
 	vector<wstring> Get_ShaderTags(uint32 levIndex) const;
 
@@ -60,6 +61,10 @@ private:
 	vector<unordered_map<wstring, Texture::TEXTURE_DESC>> m_TextureDescTags;
 	vector<unordered_map<wstring, ComPtr<ID3D11ShaderResourceView>>> m_SRVs;
 	mutable std::recursive_mutex m_ResourceMutex;
+
+	ComPtr<ID3D11ShaderResourceView> m_NoiseTexture2D{ nullptr };
+	ComPtr<ID3D11ShaderResourceView> m_NoiseTexture3D{ nullptr };
+	HRESULT Create_NoiseTextures();
 	
 public:
 	static Unique<ResourceManager> Create(const ComPtr<ID3D11Device>& device, const ComPtr<ID3D11DeviceContext>& context, uint32 levCount);

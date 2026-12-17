@@ -8,10 +8,6 @@ NS_END
 
 NS_BEGIN(Client)
 
-// Em3000 danmak 2 homing laser (em3000_homing_laser_shot / flyloop / explo): a white light with a long trail that
-// leaves the chest, rises, then dives fast at the player with a limited turn rate. Once it dives it never climbs again,
-// so a shot too fast to turn onto the player runs into the floor. It bursts on contact or on the floor, hurting anyone
-// close to the burst.
 class CLIENT_DLL Em3000Homing final : public GameObject
 {
 public:
@@ -54,27 +50,23 @@ private:
 	uint32 m_TrailVertices{};
 	Bool m_Exploded{ false };
 
-	// Flight: it rises along its launch direction, then steers to the target's chest while heading down at least a slope
-	// that grows the longer it homes (SinkGrowth, up to MaxSink), until the floor or the target stops it.
 	static constexpr Float RiseTime = 0.55f;
 	static constexpr Float RiseSpeed = 12.f;
 	static constexpr Float HomingSpeed = 15.f;
 	static constexpr Float TurnRate = 2.6f;		// rad/s
-	static constexpr Float SinkGrowth = 0.12f;	// the least downward slope (sine) grows this much a second of homing
+	static constexpr Float SinkGrowth = 0.12f;
 	static constexpr Float MaxSink = 0.9f;
-	static constexpr Float Lifetime = 10.f;		// a backstop: the sink brings every shot down to the floor well before
+	static constexpr Float Lifetime = 10.f;
 	static constexpr Float ChestHeight = 1.f;
 	static constexpr Float ContactRadius = 0.9f;
 
 	static constexpr Float BlastRadius = 2.f;
 	static constexpr Float BlastSize = 3.5f;
 	static constexpr Float Damage = 15.f;
-	// Burst sound: half the boss's own SoundEmitter level (a volley of them drowned the rest), at its distances.
 	static constexpr Float BlastVolume = 0.15f;
 	static constexpr Float BlastNear = 10.f;
 	static constexpr Float BlastFar = 80.f;
 
-	// White trail (000/0's soft cross-section) behind a white glow (000/1) and a star flare (000/5). HDR, additive.
 	static constexpr uint32 TrailImage = 1;
 	static constexpr uint32 HeadImage = 2;
 	static constexpr uint32 FlareImage = 3;

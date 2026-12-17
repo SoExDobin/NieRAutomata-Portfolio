@@ -31,7 +31,6 @@ HRESULT Loader::Initialize(void *arg)
     m_OwnerLevel = desc.ownerLevel;
     m_LoadStatic = desc.isLoadStatic;
 
-    // The job keeps the loader alive until Loading() returns, even if the owning level lets go of it first.
     m_LoadResult = GAME_INSTANCE->Submit_Job([self = static_pointer_cast<Loader>(shared_from_this())]
         {
             const HRESULT hr = self->Loading();
@@ -160,8 +159,6 @@ HRESULT Loader::Loading_Global_Prototype()
             return E_FAIL;
         }
     }
-    // Communication voices, signals and textures load here with the other sounds, not on the first call's frame.
-    // A failure only disables communications (UIManager logs it), as before.
     if (const auto app = ClientApp::GetInstance(); app && FAILED(app->Get_UIManager()->Ready_Resources()))
         LOG_WARN(L"[Communication] Preload failed; communications stay disabled");
 

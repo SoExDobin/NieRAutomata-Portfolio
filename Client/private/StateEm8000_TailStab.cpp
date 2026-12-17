@@ -28,7 +28,6 @@ void StateEm8000_TailStab::Update(Float timeDelta)
 	if (Is_Playing(ANIM::TAIL_STAB_LOOP))
 	{
 		Turn_TailToTarget(timeDelta);
-		// MOT_WAIT: past StabTime the lap in hand still plays out, so the drill is back in when 0557 starts.
 		m_Time += timeDelta;
 		const Float laps = ceilf(StabTime / StabLap);
 		if (m_Time >= laps * StabLap)

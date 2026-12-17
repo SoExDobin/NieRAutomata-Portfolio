@@ -3,9 +3,6 @@
 
 NS_BEGIN(Client)
 
-// A2 (Level 4) fights as 2B except for the right click: the great sword's four-hit light combo (pl0000_0200~0203)
-// replaces 2B's three heavy hits, and Space cuts any of them short with a jump. The charge, the cross combo and the left
-// click stay 2B's.
 class CLIENT_DLL StateA2_AttackGround final : public State2B_AttackGround
 {
 public:

@@ -19,7 +19,6 @@ namespace
 		return static_cast<Float>(x & 0xFFFFFFu) / 16777216.f;
 	}
 
-	// Chrysanthemum colours from the park footage: white-gold, warm white, pink, violet, green, pale blue.
 	const Vector3 StreakColors[] = {
 		{ 1.f, 0.78f, 0.4f }, { 1.f, 0.95f, 0.85f }, { 1.f, 0.45f, 0.7f },
 		{ 0.7f, 0.45f, 1.f }, { 0.5f, 1.f, 0.55f }, { 0.7f, 0.85f, 1.f },
@@ -28,7 +27,6 @@ namespace
 	constexpr Float BallLife = 3.2f;
 	constexpr Float BallChance = 0.35f;
 
-	// A shell's climb, the Spray pass's motion (Shader_VtxParticlePoint Spray_Position) for one spark straight along way.
 	constexpr Float ShellSpeed = 28.f;
 	constexpr Float ShellDrag = 1.2f;
 	constexpr Float ShellGravity = 9.f;
@@ -115,7 +113,6 @@ void Firework::Set_Muted(Bool muted)
 	}
 }
 
-/* Burst k goes off at (k + 0.6 x random) x Interval; the ones still alive now are drawn, one draw each. */
 HRESULT Firework::Render()
 {
 	if (FAILED(GAME_INSTANCE->Bind_TransformMatrix(m_Shader, ViewMatrix, D3DTS::VIEW)) ||
@@ -168,8 +165,6 @@ HRESULT Firework::Render_Burst(const Vector4& burst, const Vector4& shape, const
 	return m_Buffer->Render();
 }
 
-/* The climb is one Spray spark (count 1, no spread) whose life outlasts the rise, so it stays bright; the burst takes
-   the shell's seed for its style and colour the way a scheduled burst takes k. */
 HRESULT Firework::Render_Shell(const SHELL& shell, Float now)
 {
 	const Float age = now - shell.launched;

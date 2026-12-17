@@ -21,6 +21,19 @@ const LIGHT_DESC* LightManager::Find_ActiveLight(LIGHT type) const
 	return nullptr;
 }
 
+uint32 LightManager::Collect_Beams(const LIGHT_DESC** lights, uint32 capacity) const
+{
+	uint32 count{};
+	for (const auto& light : m_Lights)
+	{
+		if (count >= capacity)
+			break;
+		if (light && light->Is_Active() && light->Get_LightDesc().type == LIGHT::SPOT && light->Get_LightDesc().beam > 0.f)
+			lights[count++] = &light->Get_LightDesc();
+	}
+	return count;
+}
+
 HRESULT LightManager::Add_Light(const Shared<Light>& light)
 {
 	if (!light)

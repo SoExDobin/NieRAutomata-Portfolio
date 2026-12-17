@@ -56,6 +56,36 @@ HRESULT RenderTargetManager::Copy_BoundTarget(const wstring& rtTag)
 	return renderTarget->Copy_From(source.Get());
 }
 
+HRESULT RenderTargetManager::Begin_SceneTarget(const wstring& rtTag)
+{
+	auto renderTarget = Find_RenderTarget(rtTag);
+	if (!renderTarget || m_SceneOuter || m_BackBuffer)
+		return E_FAIL;
+	m_Context->OMGetRenderTargets(1, m_SceneOuter.ReleaseAndGetAddressOf(), m_SceneOuterDepth.ReleaseAndGetAddressOf());
+	if (!m_SceneOuter)
+	{
+		m_SceneOuterDepth.Reset();
+		return E_FAIL;
+	}
+	// Last frame's resolve may still have rtTag bound as a shader input.
+	ID3D11ShaderResourceView* nullViews[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT]{};
+	m_Context->PSSetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, nullViews);
+	renderTarget->Clear_RenderTarget();
+	ID3D11RenderTargetView* const target = renderTarget->Get_RenderTargetView().Get();
+	m_Context->OMSetRenderTargets(1, &target, m_SceneOuterDepth.Get());
+	return S_OK;
+}
+
+HRESULT RenderTargetManager::End_SceneTarget()
+{
+	if (!m_SceneOuter || m_BackBuffer)
+		return E_FAIL;
+	m_Context->OMSetRenderTargets(1, m_SceneOuter.GetAddressOf(), m_SceneOuterDepth.Get());
+	m_SceneOuter.Reset();
+	m_SceneOuterDepth.Reset();
+	return S_OK;
+}
+
 HRESULT RenderTargetManager::Add_MultiRenderTarget(const wstring& mrtTag, const wstring& rtTag)
 {
 	auto renderTarget = Find_RenderTarget(rtTag);
@@ -187,31 +217,3 @@ Unique<RenderTargetManager> RenderTargetManager::Create(const ComPtr<ID3D11Devic
 	return instance;
 }
 
-#ifdef _DEBUG
-HRESULT RenderTargetManager::Ready_RenderTarget_Debug(const wstring& rtTag, Float x, Float y, Float sizeX, Float sizeY)
-{
-	Shared<RenderTarget> renderTarget = Find_RenderTarget(rtTag);
-	if (nullptr == renderTarget)
-		return E_FAIL;
-
-	return renderTarget->Ready_Debug(x, y, sizeX, sizeY);
-}
-
-HRESULT RenderTargetManager::Render_RenderTarget_Debug(const Shared<VIBuffer_Rect>& buffer, const Shared<Shader>& shader, const wstring& mrtTag)
-{
-	list<wstring>* mrtList = Find_MultiRenderTarget(mrtTag);
-	if (nullptr == mrtList)
-		return E_FAIL;
-
-	for (const auto& tag : *mrtList)
-	{
-		auto renderTarget = Find_RenderTarget(tag);
-		if (FAILED(renderTarget->Render_Debug(buffer, shader)))
-		{
-			return E_FAIL;
-		}
-	}
-
-	return S_OK;
-}
-#endif

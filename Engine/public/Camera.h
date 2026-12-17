@@ -61,7 +61,6 @@ public:
 
 
 protected:
-	// Cache of m_TargetGuid; Get_Target re-resolves it after the object is deleted and restored.
 	mutable Weak<GameObject> m_Target{};
 	ObjectGuid	m_TargetGuid{};
 

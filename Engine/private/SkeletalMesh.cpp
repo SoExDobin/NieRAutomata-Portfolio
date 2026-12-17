@@ -37,10 +37,7 @@ HRESULT SkeletalMesh::Ready_VertexBuffer(const MODEL_MESH& meshData, const Matri
 	VTXANIMMESH* vertices = new VTXANIMMESH[m_NumVertices];
 	m_RawPosition.clear();
 	m_RawPosition.reserve(m_NumVertices * 3);
-	// Per palette bone: min/max of the vertices it dominates. The shader derives w = 1 - (x + y + z).
 	vector<Vector3> boneMin(m_NumBones, Vector3(FLT_MAX)), boneMax(m_NumBones, Vector3(-FLT_MAX));
-	// The uploaded palette has max(1, bones) matrices and its unused tail is not cleared, so an index
-	// past it would read stale data. Such an index points at palette entry 0 instead.
 	const uint32 paletteSize = std::max(1u, m_NumBones);
 	size_t remappedVertices = 0;
 	for (size_t i = 0; i < m_NumVertices; i++)

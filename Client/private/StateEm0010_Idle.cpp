@@ -137,8 +137,6 @@ void StateEm0010_Idle::Update_Wander(Float timeDelta)
 	}
 }
 
-// SHOOT_START raises the gun, the shell leaves as it ends, SHOOT_END lowers it. Is_AnimationFinished answers for the
-// previous clip while a blend runs, so each clip is given a moment first.
 void StateEm0010_Idle::Update_Salute(Float timeDelta)
 {
 	auto em0010Body = m_Body.lock();

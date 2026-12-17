@@ -43,7 +43,6 @@ void StateEm3000_Groggy::Update(Float timeDelta)
 	// The dress blows off with a boom; the transform (100a) shouts and howls over it.
 	const Shared<Em3000> owner = m_Owner.lock();
 	m_Body.lock()->Burst(BlastSize, true);
-	// The head cloth and the skirt burn away where they hang; the head chains stay until the boss dies.
 	for (const wstring& part : { L"Em3002", L"Em3003" })
 		if (const auto cloth = Cast<Em3000Parts>(owner->Find_Child(part)))
 			cloth->Begin_Burn();

@@ -46,7 +46,7 @@ HRESULT DamageText::Initialize(void* arg)
 	static std::mt19937 random{ std::random_device{}() };
 	std::uniform_real_distribution<Float> scatter{ -DamageScatter, DamageScatter };
 	m_Scatter = Vector2{ scatter(random), scatter(random) };
-	m_Color.w = 0.f;	// shown from its first Late_Update, once it has a place on screen
+	m_Color.w = 0.f;
 	return S_OK;
 }
 

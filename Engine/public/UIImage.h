@@ -7,7 +7,6 @@ NS_BEGIN(Engine)
 class ENGINE_DLL UIImage : public UIPanel
 {
 public:
-    // A code-built image (a HUD piece) names its texture and tint up front; the Editor's images start blank.
     typedef struct tagUIImageDesc : public UI_DESC
     {
         wstring textureTag;

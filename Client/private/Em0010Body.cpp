@@ -56,7 +56,6 @@ HRESULT Em0010Body::Initialize(void* arg)
 
 	m_Model->Set_LocalRootNode(m_RootBoneIndex);
 
-	// em0010_Gun's gun arm (arm_parts1) is skinned to bone306 only; every em0010 variant shares the skeleton.
 	m_GunBoneIndex = m_Model->Get_BoneIndexByName("bone306");
 
 	return S_OK;
@@ -122,14 +121,12 @@ void Em0010Body::Fire_Bullet(const Vector3& aimPosition)
 {
 	if (m_GunBoneIndex == -1) return;
 
-	// The barrel reaches about 0.85 m past bone306 (rest-pose mesh extent) and the shoot motion points it at the target.
 	constexpr Float barrelLength = 0.85f;
 	const Vector3 gunPosition = (m_Model->Get_BoneMatrix(m_GunBoneIndex) * m_CombinedWorldMatrix).Translation();
 	Vector3 direction = aimPosition - gunPosition;
 	if (direction.LengthSquared() < 0.0001f) return;
 	direction.Normalize();
 
-	// Small chip damage: below the player's HIT threshold (30), em0010EmInfo04 machine gun is REACTION_SMALL.
 	Entity::DAMAGE_INFO dmgInfo{};
 	dmgInfo.attacker = Get_Owner();
 	dmgInfo.attackType = ATK_TYPE::LIGHT;
@@ -163,7 +160,6 @@ void Em0010Body::Fire_Firework()
 			break;
 	if (!sky) return;
 
-	// Up past the barrel's end (0.85 m from bone306), leaning a little the way the machine faces.
 	const Vector3 gunPosition = (m_Model->Get_BoneMatrix(m_GunBoneIndex) * m_CombinedWorldMatrix).Translation();
 	Vector3 forward = Get_Owner()->Get_Transform()->Get_Look();
 	forward.y = 0.f;

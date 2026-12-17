@@ -14,7 +14,6 @@
 #include "Engine_Reflection.h"
 #include "Engine_ReflectionRegistration.h"
 
-// Per-file RTTR registration block (unique names so unity builds can merge rttr_generated files).
 #define RTTR_REGISTRATION_NAMED(NAME)                                          \
 static void rttr_auto_register_##NAME();                                       \
 namespace {                                                                    \
@@ -24,10 +23,6 @@ namespace {                                                                    \
 }                                                                              \
 static const rttr_reg_##NAME global_reg_##NAME;                                \
 static void rttr_auto_register_##NAME()
-
-/* Engine 내부 전용 RTTR 등록. public 헤더는 RTTR을 보지 않으므로 클래스 선언의 RTTR 매크로 대신
-   Engine의 *_rttr.cpp가 RTTR_Class로 등록하면서 base 이름, C++ 타입, Object에서 T로 가는 경로를 함께 남긴다.
-   Registry가 이 기록으로 상속 관계, 객체의 실제 타입, property를 읽고 쓸 instance를 만든다. */
 
 namespace Engine
 {
@@ -78,9 +73,6 @@ namespace Engine
 		return rttr::registration::class_<T>(registeredName);
 	}
 
-	/* RTTR는 setter의 HRESULT를 버리고 enum을 숫자로 바꾸지 못한다. 거부될 수 있는 값(ModelTag, Camera Target)과
-	   enum 값(UI Anchor)은 같은 *_rttr.cpp에서 RTTR_Property로 등록한다. Client property와 같은 규칙으로 만들어
-	   거부된 쓰기는 실패로 돌아가고, Registry가 C++ 타입으로 그 타입의 RTTR 기록에 붙인다. */
 	struct RTTRDescriptorProperty final
 	{
 		const std::type_info* cppType;

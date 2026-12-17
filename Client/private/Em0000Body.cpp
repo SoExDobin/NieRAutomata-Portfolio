@@ -44,7 +44,6 @@ HRESULT Em0000Body::Initialize(void* arg)
 		return E_FAIL;
 	}
 
-	// Every em000x mesh is converted with its armature named after the family, so the root motion bone is em0000.
 	m_RootBoneIndex = m_Model->Get_BoneIndexByName("em0000");
 	if (m_RootBoneIndex == -1)
 	{
@@ -164,8 +163,6 @@ void Em0000Body::Update(Float timeDelta)
 		return;
 	}
 
-	// A body scaled up in the scene (Emb001) moves at the slower cadence of a bigger build: time grows with the square
-	// root of size, so its strides cover the scaled distance (Em0010Movement) at sqrt(scale) times the speed.
 	const auto owner = static_pointer_cast<Em0000>(Get_Owner());
 	m_Model->Update_ModelAnimation(timeDelta / sqrtf(owner->Get_Transform()->Get_Scale().x) * owner->Get_AnimationRate());
 }
@@ -222,7 +219,6 @@ HRESULT Em0000Body::Render()
 
 void Em0000Body::Submit_RenderGroup()
 {
-	// Also runs in edit mode, where Late_Update does not: keep the mesh on the owner's transform.
 	m_Transform->Update_WorldMatrix();
 	Update_CombineWorldMatrix(*m_Transform->Get_WorldMatrixPtr());
 	GAME_INSTANCE->Add_RenderGroup(RENDERGROUP::NONBLEND, shared_from_this());
@@ -277,7 +273,6 @@ HRESULT Em0000Body::Ready_Components()
 	if (nullptr == m_Shader)
 		return E_FAIL;
 
-	// Level 4 answers em0000 with the amusement-park em0003; the scene's Model ModelTag can name another em000x.
 	Model::MODEL_DESC modelDesc{ Get_ModelTag() };
 	m_Model = Add_Component<Model>(ETOI(LEVEL::STATIC), &modelDesc);
 	if (nullptr == m_Model)
@@ -307,7 +302,6 @@ HRESULT Em0000Body::Ready_AnimationNotify()
 	using em0000State = Em0000::EM0000_STATE;
 	using notify = AnimationTracker::ANIMATION_NOTIFY;
 
-	// 원작 SeTrack 사운드 이벤트(em0000.bnk)는 몸의 SoundEmitter로 낸다. em0000_vo_head_atk·vo_punch는 어느 뱅크에도 없어(원작도 무음) 뺐다.
 	auto playSound = [this](const tChar* tag) { m_SoundEmitter->Play(tag); };
 
 	Ready_MoveNotify();
@@ -343,8 +337,6 @@ HRESULT Em0000Body::Ready_AnimationNotify()
 		notify{ L"em_common_l_down_s", 40.f, [playSound]() { playSound(L"em_common_l_down_s"); } },
 	});
 
-	// e060, the park visitor's paper throw (Level 4 em0003): em000f.eff 200 scatters texture 125 from the hands at frames
-	// 30 and 160, and the seq SeTrack rolls the paper out with em0000.bnk / plffff.bnk sounds.
 	auto confetti = [this]() { Throw_Confetti(); };
 	m_Model->Add_AnimNotify(ETOI(em0000State::PAPER_THROW), {
 		notify{ L"em0000_paper_throw_roll", 25.f, [playSound]() { playSound(L"em0000_paper_throw_roll"); } },
@@ -409,8 +401,6 @@ void Em0000Body::Ready_AttackNotify()
 	auto torsoOn = [this]() { m_Torso.lock()->Active_Attack(); };
 	auto torsoOff = [this]() { m_Torso.lock()->DeActive_Attack(); };
 
-	// Strike windows bracket the fastest hand / chest frames of each clip (hands peak at 61 in 0500 and 72 in 0510,
-	// the chest drives down from 23 in 0520 and the whole body slides in 0521).
 	m_Model->Add_AnimNotify(ETOI(em0000State::PUNCH), {
 		notify{ L"em0000_head_atk", 35.f, [playSound]() { playSound(L"em0000_head_atk"); } },
 		notify{ L"em0000_jump_land", 76.f, [playSound]() { playSound(L"em0000_jump_land"); } },

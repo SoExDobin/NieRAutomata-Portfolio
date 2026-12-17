@@ -45,8 +45,6 @@ void EditorCamera::Update(Float timeDelta) {
 
     if (timeDelta <= 0)
         timeDelta = 0.016667f;
-    // The steps below read the position back from the world matrix: bring it up to a pose set since the last frame
-    // (Follow, Restore_EditPose), or that pose is written back over.
     m_Transform->Update_WorldMatrix();
 
     if (m_IsFocusing)

@@ -39,8 +39,6 @@ void AuthoringBackup::Prune(const fs::path& directory, const std::wstring& stem)
 		if (!entry.is_regular_file(error) || error)
 			continue;
 
-		/* Backups are "<stem>.<timestamp><ext>", so the stem of the backup's stem is the
-		   original stem. Anything else in the folder is left alone. */
 		const fs::path withoutExtension = entry.path().stem();
 		if (withoutExtension.stem().wstring() == stem)
 			matches.push_back(entry.path());

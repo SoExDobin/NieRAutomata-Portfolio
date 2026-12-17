@@ -26,7 +26,6 @@ struct MODEL_MATERIAL_SETTING
 	string sourceShaderName{};
 	string sourceTechniqueName{};
 	string passName{ "Default_Pass" };
-	// "renderGroup" in the preset: NONBLEND (opaque), DECAL (G-buffer blend over the opaque pass) or BLEND.
 	RENDERGROUP renderGroup{ RENDERGROUP::NONBLEND };
 	vector<MATERIAL_TEXTURE_SETTING> textures{};
 	MaterialParameters parameters{};
@@ -37,8 +36,6 @@ struct MODEL_MATERIAL_SETTINGS
 	uint32 schemaVersion{ 1 };
 	string modelTag{};
 	string modelPath{};
-	// Optional "shaderTag": the shader (vertex tag + variant, e.g. VTX_Animation_Mesh_Weapon) whose passes and
-	// slots these materials use. Empty = the model's default vertex shader.
 	string shaderTag{};
 	vector<MODEL_MATERIAL_SETTING> materials{};
 private:
@@ -98,7 +95,6 @@ public:
 			return m_Animations[m_NextAnimIndex]->Get_Progress();
 		return m_Animations[m_CurrentAnimIndex]->Get_Progress();
 	}
-	// Moves the current clip to a point (0~1) and poses the bones there; the Model Viewer scrubs and weapons restart a clip with it.
 	void Set_AnimationProgress(Float progress);
 
 public: /* Animation Tracker */
@@ -111,18 +107,13 @@ public: /* Animation Tracker */
 public: /* Mesh Info */
 	HRESULT Get_MeshMaterialInfo(uint32 meshIndex, string& meshName, uint32& materialIndex) const;
 	void Extract_RawMeshData(_Out_ vector<Float>& outPositions, _Out_ vector<int32>& outIndices) const;
-	/* Bind-pose AABB in the owner's local space (pre-transform applied). False when there is no geometry. */
 	Bool Compute_LocalBounds(_Out_ BoundingBox& outBounds) const;
 	// 메시 하나의 로컬 AABB. 컬링처럼 메시 단위로 판정하는 호출부가 쓴다.
 	Bool Get_MeshLocalBounds(uint32 meshIndex, _Out_ BoundingBox& outBounds) const;
 	// Static mesh segment query in owner-local space (pre-transform already applied).
 	Bool Intersect_MeshSegment(uint32 meshIndex, const Vector3& start, const Vector3& end,
 		Vector3& outHit, Vector3& outNormal) const;
-	/* Bind-space centre of the vertices each palette bone of a skeletal mesh dominates, indexed like the skinning
-	   palette (zero for a bone that dominates none). A machine breaking into its bone-driven parts pivots each here. */
 	Bool Get_MeshPartCenters(uint32 meshIndex, _Out_ vector<Vector3>& outCenters) const;
-	/* AABB of the pose last built for skinning (bind pose if none); meshIndex -1 = every mesh.
-	   Static models return their local bounds. Used to frame editor previews of animated models. */
 	Bool Compute_PosedBounds(_Out_ BoundingBox& outBounds, int32 meshIndex = -1);
 
 public: /* snap shot */
@@ -131,18 +122,12 @@ public: /* snap shot */
 public:
 	int32 Get_BoneIndexByName(const string& boneName) const;
 	Matrix Get_BoneMatrix(uint32 boneIndex) const; // 특정 부모 뼈대의 트랜스폼 가져오기
-	// The bone's combined matrix (Get_BoneMatrix's space) in the bind pose the meshes are skinned in. Bone-space offsets of
-	// hit volumes are read off it: Get_BoneMatrix already holds the first clip's first frame once clips are loaded.
 	Matrix Get_BindBoneMatrix(uint32 boneIndex) const;
-	/* 애니메이션이 만든 이번 포즈 위에 본들의 결합 행렬(Get_BoneMatrix와 같은 공간)을 덮어쓰고 자식 본을 따라 옮긴다.
-	   본의 애니메이션 값은 그대로라 다음 Update_ModelAnimation은 클립 포즈에서 다시 시작한다. 천 시뮬레이션이 쓴다. */
 	void Override_BoneMatrices(const vector<uint32>& boneIndices, const vector<Matrix>& combinedMatrices);
 	const TRANSFORM_FRAME& Get_RootTransformVelocity(uint32 nodeIndex);
 	void Set_LocalRootNode(uint32 nodeIndex);
 
 	HRESULT Render(uint32 meshIndex);
-	/* 정적 모델의 meshIndex 메시를 instances 수만큼 그리게 한다(VTXMESH_INSTANCE 셰이더로 Render). 처음 부를 때 그 메시를
-	   이 Model만의 InstanceMesh 사본(버퍼 공유)으로 바꾸므로 프로토타입과 다른 클론은 그대로다. 스켈레탈 모델은 E_FAIL. */
 	HRESULT Set_Instances(uint32 meshIndex, const vector<INSTANCE_DATA>& instances);
 	HRESULT Bind_Material(const Shared<Shader>& shader, const Char* constantName, uint32 meshIndex, uint32 materialType, uint32 textureIndex = 0);
 	HRESULT Bind_BoneMatrices(const Shared<Shader>& shader, const Char* constantName, uint32 meshIndex);
@@ -203,12 +188,8 @@ private:
 	AnimationPresetSnapshot m_AnimationPreset{};
 	Matrix	m_PreLocalTransformMatrix{};
 	Bool	m_IsSkeletal{ false };
-	// Header version of the loaded .model; Ready_Meshes reads VTXMESH_V2 below MODEL_VERSION_STATIC_COLOR.
 	uint32	m_ModelVersion{ MODEL_VERSION };
-	/* False until bone matrices were combined once; edit mode never runs the animation update. */
 	Bool	m_HasPose{ false };
-	/* 메시별 스키닝 행렬(오프셋 × 결합). 메시는 인스턴스끼리 공유하므로 인스턴스인 Model이 들고,
-	   화면 패스와 그림자 패스가 한 프레임에 같은 포즈를 여러 번 그려도 한 번만 계산한다. */
 	vector<vector<Matrix>> m_SkinMatrices;
 	Bool	m_SkinDirty{ true };
 	int32	m_RootLocalNode{ -1 };
@@ -233,12 +214,9 @@ private:
 	uint32 m_NumBones = {};
 	vector<Shared<Bone>> m_Bones;
 	uint32 m_NumAnimation = {};
-	// Each bone's combined matrix in the file's rest pose (the skin's bind pose), before any clip posed it.
 	vector<Matrix> m_BindBoneMatrices;
 	vector<Shared<Animation>> m_Animations;
 	map<wstring, uint32> m_AnimationNames;
-	/* .anim 경로 → 이 프로토타입 본으로 재매핑해 파싱한 클립 원본. 클론과 Set_ModelTag가 포인터를 공유해
-	   같은 모델의 두 번째 인스턴스부터는 파일을 다시 읽지 않고 복제만 한다. 스켈레탈 프로토타입만 만든다. */
 	struct ANIMATION_CLIP_CACHE;
 	Shared<ANIMATION_CLIP_CACHE> m_ClipCache;
 	Shared<AnimationTracker> m_Tracker{ nullptr };

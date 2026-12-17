@@ -21,14 +21,11 @@ void StateEm3000_Idle::Update(Float timeDelta)
 	m_Delay -= timeDelta;
 	if (m_Delay > 0.f || !Has_Target()) return;
 
-	// The first round shows every pattern once in order wherever the player stands: each ranged pattern (Range takes
-	// them in order on its first visits), then the blade mixer.
 	if (m_Visits <= StateEm3000_Range::PatternCount)
 	{
 		Change_State(m_Visits++ < StateEm3000_Range::PatternCount ? STATE::RANGE : STATE::MELEE);
 		return;
 	}
-	// Far away it is mostly a ranged pattern, but sometimes the blade mixer, whose circle sweeps out to the player.
 	if (Get_DistanceToTarget() <= MeleeRange || Helper::Random_Double(0.0, 1.0) < FarMixerChance)
 		Change_State(STATE::MELEE);
 	else

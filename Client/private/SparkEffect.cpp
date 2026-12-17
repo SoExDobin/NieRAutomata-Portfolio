@@ -45,7 +45,6 @@ HRESULT SparkEffect::Initialize(void* arg)
 	m_Impact = desc.impact;
 	m_Electric = desc.electric;
 	m_AnchorBottom = desc.atkType != ATK_TYPE::POD && m_Impact <= 0.f && m_Electric <= 0.f;
-	// The spray is sized before the components: the point buffer holds one point per spray spark.
 	if (m_Impact > 0.f)
 	{
 		const Float reach = sqrtf(m_Impact);
@@ -105,8 +104,6 @@ HRESULT SparkEffect::Initialize(void* arg)
 	}
 	else if (m_Impact > 0.f)
 	{
-		// A blow on the floor: streaks flung up and out all round, falling back in arcs; a bigger blow throws more of
-		// them, faster and longer.
 		const Float reach = sqrtf(m_Impact);
 		m_NumSparks = std::min(MaxSparks, static_cast<uint32>(ImpactSparks * m_Impact));
 		m_Gravity = ImpactGravity;
@@ -122,7 +119,6 @@ HRESULT SparkEffect::Initialize(void* arg)
 	}
 	else if (m_AnchorBottom)
 	{
-		// Sword: a few long Melee_Spark streaks rooted at the hit point, shooting out along the swing (see Render).
 		m_NumSparks = 5;
 		for (uint32 i = 0; i < m_NumSparks; ++i)
 			m_Sparks[i] = { static_cast<uint32>(Helper::Random_Int(0, lastFrame)), desc.position, Vector3::Zero, spread(0.3f),
@@ -130,7 +126,6 @@ HRESULT SparkEffect::Initialize(void* arg)
 	}
 	else
 	{
-		// Pod bullet: a shower of small Melee_Spark streaks thrown back out of the hit, falling a little (tuned on screen, not source data).
 		m_NumSparks = MaxSparks;
 		for (uint32 i = 0; i < m_NumSparks; ++i)
 		{
@@ -229,8 +224,6 @@ HRESULT SparkEffect::Render()
 			return E_FAIL;
 		return S_OK;
 	};
-	// Stands along the direction and turns about it toward the camera.
-	// A square facing the camera, turned by roll.
 	auto facing = [&cameraTransform](const Vector3& center, Float size, Float roll)
 	{
 		const Float c = cosf(roll) * size, s = sinf(roll) * size;
@@ -252,8 +245,6 @@ HRESULT SparkEffect::Render()
 
 	if (m_AnchorBottom)
 	{
-		// The cut: haze, the line over it, sparks strung along it and the burst on top. It all narrows a little as it
-		// fades so the cut reads as closing. Sizes are tuned on screen; the tints are the 031 frames' .est colours at 0.75.
 		if (m_Age < SlashTime)
 		{
 			const Float progress = m_Age / SlashTime;
@@ -283,7 +274,6 @@ HRESULT SparkEffect::Render()
 	}
 	else
 	{
-		// A ricochet first bends the screen in a ring around the hit; the sparks are drawn over it.
 		if (m_Refract && m_Age < RefractTime && (!glowing || group == RENDERGROUP::DISTORTION))
 		{
 			const Float refractSize = RefractSize * std::max(m_Impact, 1.f);
@@ -300,7 +290,6 @@ HRESULT SparkEffect::Render()
 		}
 		if (glowing && group != RENDERGROUP::EMISSIVE)
 			return S_OK;
-		// Electricity: the crackle facing the camera, turned at random, running through its frames and flickering out.
 		if (m_Electric > 0.f && m_ElectricFrames > 0)
 		{
 			tChar path[MAX_PATH] = TEXT("");
@@ -318,7 +307,6 @@ HRESULT SparkEffect::Render()
 					1.f - progress, 0)))
 				return E_FAIL;
 		}
-		// A blow's flash: a cross star over a starburst, both at full size at once and fading over FlareTime.
 		if (m_Impact > 0.f && m_FlareSRVs[FLARE_CROSS] && m_Age < FlareTime)
 		{
 			const Float size = GlowSize * std::max(m_Impact * 3.f, 1.f) * FlareSize;
@@ -327,8 +315,6 @@ HRESULT SparkEffect::Render()
 				FAILED(draw(m_FlareSRVs[FLARE_CROSS], facing(m_HitPosition, size * 1.3f, 0.f), FlareTint, fade, 0)))
 				return E_FAIL;
 		}
-		// Hot core: a camera-facing glow that flashes white-gold and is gone in GlowTime (a blow on the floor: larger with
-		// the blow and a little longer).
 		const Float glowTime = m_Impact > 0.f ? ImpactGlowTime : GlowTime;
 		const Float glowSize = GlowSize * std::max(m_Impact * 3.f, 1.f);
 		if (m_Age < glowTime)
@@ -340,7 +326,6 @@ HRESULT SparkEffect::Render()
 		}
 	}
 
-	// The spray: every fine spark in one draw under the streaks, placed by the shader (see SPRAY_SHAPE).
 	if (m_Spray.count > 0 && m_Age < m_Spray.life)
 	{
 		const Vector4 burst{ m_HitPosition.x, m_HitPosition.y, m_HitPosition.z, m_Age };
@@ -353,15 +338,12 @@ HRESULT SparkEffect::Render()
 			FAILED(m_Shader->Bind_RawValue("g_SprayLook", &look, sizeof(Vector4))) ||
 			FAILED(m_Shader->Bind_RawValue("g_SprayCount", &m_Spray.count, sizeof(uint32))) ||
 			FAILED(m_Shader->Bind_RawValue("g_QuadTint", &SprayTint, sizeof(Vector4))) ||
-			FAILED(m_Shader->Begin("Spray")) ||
+			FAILED(m_Shader->Begin("SprayScene")) ||
 			FAILED(m_Buffer->Bind_Resources()) ||
 			FAILED(m_Buffer->Render(m_Spray.count)))
 			return E_FAIL;
 	}
 
-	// The textures' lines are dim orange; brighten them toward gold-white. The Pod's small sparks burn twice as bright
-	// so they still read at their size.
-	// A blow on the floor throws hot metal, oranger than a bullet's glance.
 	const Vector4 tint = m_AnchorBottom ? Vector4{ 2.5f, 2.f, 1.5f, 4.f } : m_Electric > 0.f ? ElectricSparkTint
 		: m_Impact > 0.f ? ImpactSparkTint : Vector4{ 5.f, 4.f, 3.f, 4.f };
 	for (uint32 i = 0; i < m_NumSparks; ++i)
@@ -382,9 +364,7 @@ HRESULT SparkEffect::Render()
 		if (m_AnchorBottom)
 			center += spark.direction * (height * 0.5f);
 
-		// Melee_Spark is 128x256; the sword's streaks are drawn twice as long again so the lines read as long and thin.
 		const Float width = m_AnchorBottom ? height * 0.25f : spark.height * 0.5f;
-		// From DissolveFrom of its life the streak burns away in bits (seeded per spark and per effect).
 		const Vector2 dissolve{ std::max((progress - DissolveFrom) / (1.f - DissolveFrom), 0.f), i + m_FlareRoll * 10.f };
 		if (FAILED(draw(m_Texture->Get_Textures()[spark.frame], alongAxis(center, spark.direction, height, width), tint, fade, 0, dissolve)))
 			return E_FAIL;
@@ -398,7 +378,6 @@ HRESULT SparkEffect::Render()
 		}
 	}
 
-	// The effect is shared by every clone of this shader: leave the Quad pass whole for the others (EmTelegraph, PointLight...).
 	const Vector2 whole{};
 	return m_Shader->Bind_RawValue("g_QuadDissolve", &whole, sizeof(Vector2));
 }
@@ -410,7 +389,6 @@ HRESULT SparkEffect::Ready_Components()
 	if (nullptr == m_Shader)
 		return E_FAIL;
 
-	// Unit points at the origin: the first is every quad's, its world matrix placing it; the spray places all of them.
 	VIBuffer_Particle_Point::VIBUFFER_INSTANCE_POINT_DESC instanceDesc{};
 	instanceDesc.numInstances = std::max(m_Spray.count, 1u);
 	instanceDesc.isLoop = false;
@@ -476,8 +454,6 @@ HRESULT SparkEffect::Bind_ShaderResources()
 
 void SparkEffect::Submit_RenderGroup()
 {
-	// A ricochet reads the lit screen for its ring, so it draws in the distortion pass after the screen is copied. A
-	// glowing effect draws the rest into the emissive target.
 	if (Is_Glowing())
 	{
 		if (m_Refract)

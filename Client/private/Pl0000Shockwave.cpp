@@ -35,7 +35,6 @@ HRESULT Pl0000Shockwave::Initialize(void* arg)
 	PLAYER_SHOCKWAVE_DESC* desc = static_cast<PLAYER_SHOCKWAVE_DESC*>(arg);
 	m_Transform->Set_Position(desc->position);
 	m_RingRadius = desc->radius * RingReach;
-	// The blast point sits on or just above the floor; one with no floor under it raises no dust and no ring.
 	m_HasGround = GAME_INSTANCE->Raycast_Physics(desc->position + Vector3{ 0.f, 1.5f, 0.f }, -Vector3::UnitY, 4.f, m_Ground);
 	m_DamageInfo = desc->damageInfo;
 	m_MonsterLayerIndex = ETOI(GAME_INSTANCE->Get_LayerRegister()->Get_LayerByName(L"Monster"));
@@ -171,13 +170,10 @@ HRESULT Pl0000Shockwave::Ready_Components(const PLAYER_SHOCKWAVE_DESC& desc)
 
 void Pl0000Shockwave::Raise_GroundDust() const
 {
-	// The burst starts at the frame's centre (0.54 of its height) and spreads out from there, so that point is put on the
-	// floor: the floor hides the lower half and the dust bursts up out of the ground.
 	ExplodeEffect::EXPLODE_EFFECT_DESC dustDesc{};
 	dustDesc.size = 5.f;
 	dustDesc.position = m_Ground + Vector3{ 0.f, dustDesc.size * 0.04f, 0.f };
 	dustDesc.textureTag = L"Effect_GroundDust";
-	// The frames are a grey beige (about 160/158/145); lifted to a pale dust grey and thinned to sit in the world.
 	dustDesc.tint = Vector4{ 1.25f, 1.25f, 1.3f, 0.3f };
 	dustDesc.upright = true;
 	// 64 frames in 0.71 s, thinning out from a third of the way in.

@@ -12,8 +12,6 @@ class Em3000Body;
 class Em3004;
 class EmMovement;
 
-// The opera boss (Simone). Phase 1 alternates melee (front stomp, blade mixer) and ranged patterns; at half HP it
-// staggers, sheds the dress parts and turns into the chasing phase 2 (jump stomps).
 class CLIENT_DLL Em3000 final : public Monster
 {
 public:
@@ -75,8 +73,8 @@ public:
 		READY_CHASE = 44,		// 101a
 		JUMP_STOMP = 51,		// 1500
 		SCREAMING = 52,			// 1550
-		HOVER_IN = 54,			// e001: hovers 9 m forward off the stage, 1.46 m down (root channel em3000)
-		EVENT_INTRO = 57,		// ev0301 em3000_00_000: the entrance event on the stage, 802 frames
+		HOVER_IN = 54,
+		EVENT_INTRO = 57,
 	};
 
 public:
@@ -102,43 +100,26 @@ public:
 	const TRANSFORM_FRAME& Get_BodyModelTransform() const;
 	void TakeDamage(const DAMAGE_INFO& dmgInfo) override;
 	Bool Deflects(const Shared<GameObject>& hitPart) const override;
-	Bool Pushes_PlayerOnContact() const override { return false; }
 	void OnDeath() override;
 
 public:
 	Bool Change_State(EM3000_STATE state);
 	Bool Is_State(EM3000_STATE state) const;
 	Bool Is_SecondPhase() const { return m_IsSecondPhase; }
-	// The pink stage spots, lit when the entrance ends (the spot-on sound, reference 0:36) and kept on for the fight:
-	// follow spots on the boss and on the player it found, and two fixed ones down the curtain. origin and forward: the
-	// stage frame up on the stage where the boss starts the entrance.
 	void Light_StageSpots(const Vector3& origin, const Vector3& forward);
-	// The boss has come down to fight (reference video 0:36, the WARNING): the two curtain spots swing onto the player
-	// and the boss.
 	void Cast_StageSpots() { m_SpotsOnCast = true; }
-	// The opera (BGM.bnk Bt_Opera, Layer_Opera=Intro_Off): from 0556 in the entrance (reference video 0:26.8, matched by
-	// cross-correlating the video's sound against the layer) until the boss breaks up. Its soprano lead-in (BGM-3497-event)
-	// plays on its own channel. Both channels are the opera's alone: a shared one would hand its handle to the next sound
-	// and StopSound would miss the opera.
 	static constexpr SOUNDCHANNEL BgmChannel = SOUNDCHANNEL::CHANNEL_31;
 	static constexpr SOUNDCHANNEL BgmIntroChannel = SOUNDCHANNEL::CHANNEL_32;
 	static constexpr Float BgmVolume = 0.5f;
-	// Phase 2 scream (StateEm3000_Puppet): drops em3004 puppets from under the dome ceiling onto a ring around the player
-	// until MaxPuppets are up.
 	void Summon_Puppets();
 	// Death: every puppet still up bursts with the boss.
 	void Burst_Puppets();
-	// Phase 2 keeps stomping while one is still up and rests once all are down (StateEm3000_Chase/Stomp).
 	Bool Has_LivingPuppets() const;
-	// Phase 2 recolours the stage spots (eased over about a second): deep crimson while it rages (the transformation and
-	// each scream), blue once its puppets are all down. Phase 1 keeps the Inspector color.
 	void Tint_StageSpots(const Color& color) { m_StageSpotTint = color; m_IsStageSpotTinted = true; }
 	static constexpr Color RageSpotColor{ 0.75f, 0.02f, 0.12f, 1.f };
 	static constexpr Color CalmSpotColor{ 0.2f, 0.45f, 1.f, 1.f };
 
 public:
-	// Inspector: the stage spots' color (times Intensity), cone half angles in degrees, range in meters and beam
-	// scattering (1/m, 0 = no visible beam). Lit spots take edits the next frame in play.
 	const Color& Get_StageSpotColor() const { return m_StageSpotColor; }
 	void Set_StageSpotColor(const Color& color) { m_StageSpotColor = color; }
 	Float Get_StageSpotIntensity() const { return m_StageSpotIntensity; }
@@ -160,7 +141,6 @@ public:
 private:
 	HRESULT Ready_PartObjects();
 	HRESULT Ready_Components();
-	// Moves the follow spots after the boss and the player (eased, as a spot operator would) and applies the Inspector values.
 	void Update_StageSpots(Float timeDelta);
 
 private:
@@ -170,7 +150,7 @@ private:
 	Bool m_IsSecondPhase{ false };
 	vector<Shared<Light>> m_StageSpots;
 	vector<Vector3> m_StageSpotAims;
-	Vector3 m_StageRight{};						// the stage frame the spots hang in, the boss's at the reveal
+	Vector3 m_StageRight{};
 	Vector3 m_StageForward{};
 	Vector3 m_StageOrigin{};
 	Weak<GameObject> m_SpotPlayer{};
@@ -178,19 +158,19 @@ private:
 	vector<Weak<Em3004>> m_Puppets;
 	static constexpr uint32 MaxPuppets = 4;			// the original calls four Em3004
 	static constexpr Float PuppetRingRadius = 7.f;	// m from the player, spread evenly so they do not overlap
-	static constexpr Float PuppetWallMargin = 1.5f;	// a ring point past a wall comes this far inside it (and steps in by it)
-	static constexpr Float PuppetFloorStep = 2.f;	// a ring point's floor within this of the player's (the stage is 1.465 m up)
-	static constexpr Float PuppetDropHeight = 25.f;	// m above the floor the drop starts where no ceiling is hit sooner
+	static constexpr Float PuppetWallMargin = 1.5f;
+	static constexpr Float PuppetFloorStep = 2.f;
+	static constexpr Float PuppetDropHeight = 25.f;
 	static constexpr Float PuppetCeilingGap = 0.5f;	// between the ceiling and the head at the top of the drop
 	Color m_StageSpotColor{ 1.f, 0.28f, 0.6f, 1.f };
 	Color m_StageSpotTint{};
 	Bool m_IsStageSpotTinted{ false };
-	Color m_StageSpotShown{};					// what the spots show, easing to the tint (or the Inspector color)
+	Color m_StageSpotShown{};
 	Float m_StageSpotIntensity{ 1.6f };
 	Float m_StageSpotInner{ 7.f };
 	Float m_StageSpotOuter{ 12.f };
 	Float m_StageSpotRange{ 40.f };
-	Float m_StageSpotBeam{ 0.02f };
+	Float m_StageSpotBeam{ 0.08f };
 
 public:
 	static Shared<Em3000> Create(const ComPtr<ID3D11Device>& device, const ComPtr<ID3D11DeviceContext>& context);

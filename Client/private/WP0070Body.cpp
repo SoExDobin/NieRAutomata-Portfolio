@@ -15,12 +15,10 @@
 
 namespace
 {
-	// The thrown sword: bone0's -Z runs down the blade to its tip (the attack OBB spans z 0.45 to -1.55).
 	const Vector3 BladeTip{ 0.f, 0.f, -1.55f };
 	constexpr Float ThrowSpeed = 50.f;
 	constexpr Float ReturnSpeed = 40.f;
 	constexpr Float SinkDepth = 0.7f;
-	// Thrown at a lock-on target's feet unless that is flatter than this (the y of the unit direction); then 45 degrees down.
 	constexpr Float MinThrowDrop = -0.2f;
 }
 
@@ -74,8 +72,6 @@ void WP0070Body::On_Enable()
 	Pl0000Parts::On_Enable();
 	// A newly drawn sword must not reuse the inactive instance's old cloth pose.
 	if (m_SoftBody) m_SoftBody->Set_Simulation(m_SoftBody->Get_Simulation());
-	// GameObject enables every component when the sword is drawn. The launch
-	// collider belongs only to the sixth hit, so drawing must leave it off.
 	if (m_LaunchCollider) m_LaunchCollider->Set_Active(false);
 }
 
@@ -105,7 +101,6 @@ void WP0070Body::Late_Update(Float timeDelta)
 		const Vector3 hilt = m_ThrownBlade.Translation();
 		if (m_ThrowPhase == THROW_PHASE::FLYING)
 		{
-			// Swept from the hilt, so ground already between it and the tip counts on the first frame.
 			const Float bladeLength = Vector3::TransformNormal(BladeTip, m_ThrownBlade).Length();
 			const Float step = ThrowSpeed * timeDelta;
 			Vector3 hit{};
@@ -150,7 +145,6 @@ void WP0070Body::Late_Update(Float timeDelta)
 
 		if (m_ThrowPhase != THROW_PHASE::ATTACHED)
 		{
-			// Drawn as boneMatrix * world, so the world undoes the clip's pose to leave the blade where it was thrown.
 			m_CombinedWorldMatrix = boneMatrix.Invert() * m_ThrownBlade;
 			m_AttackCollider->Update(m_ThrownBlade);
 			m_SoftBody->Simulate(m_Model, m_CombinedWorldMatrix, timeDelta);
@@ -245,7 +239,6 @@ void WP0070Body::OnCollisionStay(const Shared<Collider>& ownCollider, const Shar
 		monster->TakeDamage(dmgInfo);
 		if (m_Model->Get_AnimationIndex() == ETOI(WP0070_STATE::LIGHT_GROUND6))
 		{
-			// The machine hangs 1.5 m below her, under the sword through the air combo and its closing plunge.
 			constexpr Float launchHeight = 10.f;
 			constexpr Float monsterLaunchHeight = 8.5f;
 			monster->Launch_Up(monsterLaunchHeight);
@@ -305,7 +298,6 @@ void WP0070Body::Set_Animation(uint32 animIndex, Float blendDuration, Bool isLoo
 
 	m_Transform->Set_WorldMatrix(Matrix::Identity);
 	Pl0000Parts::Set_Animation(animIndex, blendDuration, isLoop);
-	// Model::Set_Animation ignores the clip already playing; a new swing of that clip starts over to stay in step with the body.
 	if (m_Model->Get_AnimationIndex() == animIndex && !m_Model->Is_Blending())
 		m_Model->Set_AnimationProgress(0.f);
 	m_Model->Update_ModelAnimation(0.001f);
@@ -345,7 +337,6 @@ void WP0070Body::Begin_Throw()
 	m_ThrowDirection = (forward - Vector3::UnitY);
 	m_ThrowDirection.Normalize();
 
-	// The sword leaves the hand as it is held now, turned about its hilt so the tip leads the flight.
 	m_ThrownBlade = m_Model->Get_BoneMatrix(m_WeaponBoneIndex) * m_CombinedWorldMatrix;
 	const Vector3 hilt = m_ThrownBlade.Translation();
 	if (const auto target = player->Get_LockOnTarget().lock())
@@ -459,7 +450,6 @@ HRESULT WP0070Body::Ready_AnimationNotify()
 
 	auto active = [this]() { Active_LightWeapon(); };
 	auto deActive = [this]() { DeActive_LightWeapon(); };
-	// The air combo's swings also strike through the sphere: the blade alone grazes a machine hanging beside her.
 	auto activeAir = [this]() { Active_LightWeapon(); m_LaunchCollider->Set_Active(true); };
 	auto deActiveAir = [this]() { DeActive_LightWeapon(); End_LaunchAttack(); };
 
@@ -556,7 +546,6 @@ HRESULT WP0070Body::Ready_AnimationNotify()
 		Notify{L"Combo", 60, active },
 		});
 
-	// Air combo clips (Animation_Documentation_Automata.xlsx): 0130 53 frames, 0131 71 frames, 0132 91 frames.
 	m_Model->Add_AnimNotify(ETOI(WP0070_STATE::LIGHT_AIR1), {
 	Notify{ L"Sound_Reset", 0, []() { GAME_INSTANCE->Reset_SoundSequence(L"Wp0070_Air1"); } },
 	Notify{ L"wpf000_combo_swing_01", 7, []() { GAME_INSTANCE->PlaySoundFX(L"Wp0070_Air1", SOUNDCHANNEL::CHANNEL_10, 0.3f); } },
@@ -577,7 +566,6 @@ HRESULT WP0070Body::Ready_AnimationNotify()
 		Notify{L"AirSwing3", 12, 35, activeAir, deActiveAir },
 		});
 
-	// The air combo's closing stab (018d enter 28 frames, 018e hold, 018f landing): it strikes where the tip meets the ground.
 	m_Model->Add_AnimNotify(ETOI(WP0070_STATE::LIGHT_AIR_DOWN_ENTER), {
 	Notify{ L"Sound_Reset", 0, []() { GAME_INSTANCE->Reset_SoundSequence(L"Wp0070_AirDownEnter"); } },
 	Notify{ L"wpf000_jump_s_atk_wsh", 24, []() { GAME_INSTANCE->PlaySoundFX(L"Wp0070_AirDownEnter", SOUNDCHANNEL::CHANNEL_10, 0.3f); } },

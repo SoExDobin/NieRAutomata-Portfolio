@@ -18,7 +18,6 @@ Material::Material(const Material& rhs)
 
 namespace
 {
-	// Material::Load_SharedTexture cache, keyed by the lower-case absolute path. Levels load on a worker thread.
 	std::mutex g_TextureCacheMutex;
 	std::unordered_map<wstring, ComPtr<ID3D11ShaderResourceView>> g_TextureCache;
 
@@ -74,8 +73,6 @@ HRESULT Material::Initialize_Prototype(const MODEL_MATERIAL& materialData)
 		}
 		const string extension = texturePath.extension().string();
 		const wstring textureFilePath = texturePath.wstring();
-		// 컨버터가 저장한 텍스처 파일 이름과 확장자 분리
-		// Model에서 주입해준 디렉토리 경로 + 텍스처 파일명 + 확장자로 절대/상대 경로 완성
 
 		// DirectX 텍스처 로더는 wstring을 요구하므로 변환
 
@@ -89,7 +86,7 @@ HRESULT Material::Initialize_Prototype(const MODEL_MATERIAL& materialData)
 		}
 		else
 		{
-			hr = Load_SharedTexture(m_Device.Get(), texturePath, srv);
+			hr = Load_SharedTexture(m_Device.Get(), texturePath, srv, 1 == typeIndex); // aiTextureType_DIFFUSE
 		}
 		
 		if (FAILED(hr))
@@ -149,7 +146,7 @@ HRESULT Material::Prepare_NamedTextures(const vector<pair<string, filesystem::pa
 	for (const auto& [slot, path] : textures)
 	{
 		ComPtr<ID3D11ShaderResourceView> srv;
-		const HRESULT hr = Load_SharedTexture(m_Device.Get(), path, srv);
+		const HRESULT hr = Load_SharedTexture(m_Device.Get(), path, srv, slot.starts_with("g_AlbedoMap"));
 		if (FAILED(hr))
 		{
 			LOG_ERROR(L"Failed to prepare material texture {} : {}", Helper::To_wString(slot), path.wstring());
@@ -201,11 +198,13 @@ HRESULT Material::Bind_DefaultTexture(const Shared<Shader>& shader, Bool alphaCl
 }
 
 HRESULT Material::Load_SharedTexture(ID3D11Device* device, const filesystem::path& path,
-	ComPtr<ID3D11ShaderResourceView>& outSRV)
+	ComPtr<ID3D11ShaderResourceView>& outSRV, Bool srgb)
 {
 	std::error_code error;
 	wstring key = filesystem::absolute(path, error).lexically_normal().wstring();
 	std::ranges::transform(key, key.begin(), [](wchar_t ch) { return static_cast<wchar_t>(::towlower(ch)); });
+	if (srgb)
+		key += L"|srgb";
 	{
 		std::lock_guard lock(g_TextureCacheMutex);
 		if (const auto found = g_TextureCache.find(key); found != g_TextureCache.end())
@@ -216,12 +215,13 @@ HRESULT Material::Load_SharedTexture(ID3D11Device* device, const filesystem::pat
 	}
 	ComPtr<ID3D11ShaderResourceView> srv;
 	const HRESULT hr = _wcsicmp(path.extension().c_str(), L".dds") == 0
-		? CreateDDSTextureFromFile(device, path.c_str(), nullptr, srv.GetAddressOf())
-		: CreateWICTextureFromFile(device, path.c_str(), nullptr, srv.GetAddressOf());
+		? CreateDDSTextureFromFileEx(device, path.c_str(), 0, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0,
+			srgb ? DDS_LOADER_FORCE_SRGB : DDS_LOADER_DEFAULT, nullptr, srv.GetAddressOf())
+		: CreateWICTextureFromFileEx(device, path.c_str(), 0, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0,
+			srgb ? WIC_LOADER_FORCE_SRGB : WIC_LOADER_DEFAULT, nullptr, srv.GetAddressOf());
 	if (FAILED(hr))
 		return hr;
 	std::lock_guard lock(g_TextureCacheMutex);
-	// Another thread may have loaded the same file meanwhile; keep the first so both share it.
 	outSRV = g_TextureCache.emplace(std::move(key), srv).first->second;
 	return S_OK;
 }

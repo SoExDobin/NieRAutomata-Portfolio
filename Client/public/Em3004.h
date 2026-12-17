@@ -10,11 +10,6 @@ NS_BEGIN(Client)
 class Em3004Body;
 class EmMovement;
 
-// The puppet Em3000 summons in its phase 2 scream (StateEm3000_Puppet): it drops from above with a few pieces of rubble,
-// then stands hanging from its strings and fires machine-gun bursts at the player until it is destroyed. It never walks,
-// turns or gets pushed: it keeps the way it was dropped facing (the player) and fires only at a target in front of it.
-// em3004.model stacks six puppets (And_00~05) and seven pieces of rubble on one skeleton; each puppet shows one of the
-// six at random with the rubble it falls with (Em3004Body).
 class CLIENT_DLL Em3004 final : public Monster
 {
 public:
@@ -31,11 +26,10 @@ public:
 		DEAD,
 	};
 
-	// Clip indices of em3004_Gameplay.json (Em3004.AnimationState): the 0x00 set, played by every puppet.
 	enum class EM3004_ANIM
 	{
 		IDLE = 0,			// 0000
-		FALL = 1,			// 0001 drops 8 m, lands at frame 17 (seq 0.15 s em3004_fall_impact)
+		FALL = 1,
 		GET_UP = 2,			// 0002
 		SHOOT_START = 3,	// 0005
 		SHOOT_LOOP = 4,		// 0006 seq shot flags at 0, 0.25 and 0.5 s
@@ -78,8 +72,6 @@ public:
 	static constexpr Float HeadHeight = 2.9f;
 
 public:
-	// Inspector: em3004AtkInfo TYPE_MACHINEGUN. Damage per bullet, bullet speed (m/s, SPD_7), shots before it reloads
-	// (RELOAD_NUM 10) and the reload pause in seconds (RELOAD_WAIT 360 frames).
 	Float Get_ShotDamage() const { return m_ShotDamage; }
 	void Set_ShotDamage(Float damage) { m_ShotDamage = damage; }
 	Float Get_ShotSpeed() const { return m_ShotSpeed; }
@@ -102,7 +94,6 @@ private:
 	Shared<Em3004Body> m_MainBody{ nullptr };
 	Shared<EmMovement> m_EmMovement{ nullptr };
 	Shared<SphereCollider> m_PhysicalZone{ nullptr };
-	// The original's POWER 70 is on its own damage scale; 12 is what em0010's machine gun (same SE) does to 2B here.
 	Float m_ShotDamage{ 12.f };
 	Float m_ShotSpeed{ 7.f };
 	int32 m_ShotsPerReload{ 10 };

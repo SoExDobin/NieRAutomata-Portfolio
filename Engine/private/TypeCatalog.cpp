@@ -32,7 +32,6 @@ namespace
 		return REFLECTION_VALUE_TYPE::NONE;
 	}
 
-	// RTTR metadata value -> the shapes descriptor metadata uses (text as std::string, numbers as Float).
 	Engine::Bool To_MetadataValue(const rttr::variant& metadata, Engine::ReflectionValue& outValue)
 	{
 		using namespace Engine;
@@ -48,7 +47,6 @@ namespace
 		return true;
 	}
 
-	// One rule set for Engine RTTR metadata and descriptor metadata (Engine_RTTR_Metadata.h keys).
 	Engine::Bool Apply_PropertyMetadata(Engine::ReflectedPropertyInfo& info, std::string_view key,
 		const Engine::ReflectionValue& value)
 	{
@@ -87,7 +85,6 @@ namespace
 		return isNumeric && (!info.minValue || !info.maxValue || *info.minValue <= *info.maxValue);
 	}
 
-	// Descriptor property (Client builder or Engine RTTR_Property): applies its metadata, then checks its shape.
 	Engine::Bool Normalize_DescriptorProperty(const std::string& typeName,
 		Engine::ReflectedPropertyDescriptor& property)
 	{
@@ -239,8 +236,6 @@ HRESULT Engine::Registry::Refresh() {
 	std::unordered_map<std::type_index, std::string> registeredNameByCppType;
     std::unordered_map<std::string, ReflectedEnumInfo> enumsByRegisteredName;
 
-	// Engine types: RTTR_Class records (rttr_generated). Public headers carry no RTTR, so the base,
-	// C++ type and kind come from the record, and RTTR only supplies factories and properties.
 	for (const RTTRClassRecord& record : Get_RTTRClassRecords()) {
 		const std::string registeredName = record.registeredName ? record.registeredName : "";
 		if (registeredName.empty() || record.runtimeTypeId == 0 || !record.cppType ||
@@ -319,7 +314,6 @@ HRESULT Engine::Registry::Refresh() {
 		}
 	}
 
-	// RTTR_Property descriptors (HRESULT setters, enum values) join the RTTR record of their C++ type.
 	for (RTTRDescriptorProperty descriptorProperty : Get_RTTRDescriptorProperties()) {
 		ReflectedPropertyDescriptor& property = descriptorProperty.property;
 		const auto nameIt = registeredNameByCppType.find(std::type_index{ *descriptorProperty.cppType });
@@ -417,7 +411,6 @@ HRESULT Engine::Registry::Refresh() {
 		}
 	}
 
-	// Every type inherits its base's properties (own ones win) and sits one level below its base.
 	std::unordered_set<std::string> composedTypes;
 	std::unordered_set<std::string> composingTypes;
 	std::function<Bool(const std::string&)> composeProperties = [&](const std::string& registeredName) -> Bool {
@@ -491,7 +484,6 @@ HRESULT Engine::Registry::Refresh() {
 			return E_FAIL;
 		}
 	}
-	// Write checks a reference target against ReferenceBase through the base graph, so it must be a registered type.
 	for (const auto& [registeredName, entry] : byRegisteredName) {
 		for (const ReflectedPropertyInfo& property : entry.properties) {
 			if (property.valueType == REFLECTION_VALUE_TYPE::OBJECT_REF &&
@@ -525,7 +517,6 @@ HRESULT Engine::Registry::Find_Identity(const Object& object, RuntimeTypeId& out
 		found = &m_ByRegisteredName.at(nameIt->second);
 	}
 	else {
-		// Unregistered subclass: the deepest registered type it is-a, as RTTR's nearest enabled base did.
 		for (const auto& [registeredName, entry] : m_ByRegisteredName) {
 			if (entry.isInstance && entry.isInstance(object) && (!found || entry.depth > found->depth))
 				found = &entry;
@@ -534,7 +525,6 @@ HRESULT Engine::Registry::Find_Identity(const Object& object, RuntimeTypeId& out
 	if (!found)
 		return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
 #ifdef _DEBUG
-	// Cast<T> trusts the registered bases, so they must name exactly the registered types the object is in C++.
 	for (const auto& [registeredName, entry] : m_ByRegisteredName) {
 		if (entry.isInstance && entry.isInstance(object) !=
 			(std::ranges::find(*found->ancestors, entry.runtimeTypeId) != found->ancestors->end()))

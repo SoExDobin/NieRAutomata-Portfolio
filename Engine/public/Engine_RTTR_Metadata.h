@@ -44,7 +44,7 @@ namespace Engine
 		inline constexpr DataTag Angle			= "Angle";			// Float 라디안, Inspector는 도로 보여 준다(Min/Max는 라디안)
 		inline constexpr DataTag ResourceTag	= "ResourceTag";	// Load 시 리소스 테그, AssetType이 받는 Asset Browser 항목 종류
 	}
-	namespace Asset_Type_Key  /* For AssetType; Asset Browser 드래그 payload("Type|Tag")의 Type과 같다 */
+	namespace Asset_Type_Key
 	{
 		inline constexpr AssetTypeKey NoneAsset		= "None"; // Default
 		inline constexpr AssetTypeKey GameObject	= "GameObject";

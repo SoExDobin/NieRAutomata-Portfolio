@@ -11,8 +11,6 @@
 
 namespace
 {
-	// core.eff/093, one pass per mesh of Halo_core093.model. The rings turn at FVWK base speed to base + range
-	// (taken as rad/s, picked per halo).
 	struct HALO_LAYER
 	{
 		const Char* pass;
@@ -61,7 +59,6 @@ HRESULT WeaponHalo::Initialize(void* arg)
 	m_Shader = Add_Component<Shader>(ETOI(LEVEL::STATIC), &shaderDesc);
 	Model::MODEL_DESC modelDesc{ L"halo" };
 	m_Model = Add_Component<Model>(Get_LevelIndex(), &modelDesc);
-	// One Texture per object (components are keyed by type): halo_%d.dds holds the four coreeff images.
 	Texture::TEXTURE_DESC textureDesc{ Get_LevelIndex(), L"Effect_WeaponHalo" };
 	m_Texture = Add_Component<Texture>(Get_LevelIndex(), &textureDesc);
 	if (!m_Shader || !m_Model || !m_Texture || m_Model->Get_NumMeshes() != size(Layers)) return E_FAIL;
@@ -110,7 +107,6 @@ void WeaponHalo::Update(Float timeDelta)
 
 void WeaponHalo::Begin_Transition(Bool toSheath)
 {
-	// Keep gameplay activation and collision timing in Pl0000. Only the destination mesh waits for the flash.
 	if (auto sheath = m_Anchor.lock()) sheath->Set_Visible(true);
 	if (auto hand = m_HandAnchor.lock()) hand->Set_Visible(true);
 	m_ToSheath = toSheath;
@@ -123,7 +119,6 @@ void WeaponHalo::Late_Update(Float)
 {
 	if (auto anchor = m_Anchor.lock())
 	{
-		// The rings of Halo_core093.model lie around Z, the blade axis; each layer turns about it in the shader.
 		const Matrix blade = anchor->Get_ModelComponent()->Get_BoneMatrix(m_BoneIndex) * anchor->Get_CombinedWorldMatrix();
 		m_WorldMatrix = m_LocalMatrix * blade;
 	}
@@ -200,8 +195,6 @@ HRESULT WeaponHalo::Render()
 
 void WeaponHalo::Submit_RenderGroup()
 {
-	// Draw after the map's transparent BLEND pass. Its alpha cannot cover the Halo,
-	// while the Halo shader still tests depth against opaque scene geometry.
 	GAME_INSTANCE->Add_RenderGroup(RENDERGROUP::WORLDUI, shared_from_this());
 }
 

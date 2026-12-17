@@ -54,8 +54,6 @@ HRESULT CameraManager::Add_Camera(uint32 levIndex, const Shared<Camera>& camera)
 	return S_OK;
 }
 
-/* A level change destroys that level's cameras (Transform released), but a caller holding a strong
-   reference (Editor's in-game camera) keeps the weak main camera lockable, so destroyed counts as none. */
 Shared<Camera> CameraManager::Get_MainCamera() const
 {
 	if (m_MainCamera.expired() || m_MainCamera.lock()->Is_Destroy())
@@ -115,8 +113,6 @@ HRESULT CameraManager::Clear_Cameras(uint32 levIndex)
 	m_Cameras[levIndex].clear();
 	m_Cameras[levIndex].shrink_to_fit();
 
-	/* The next level's camera was added while this level's camera was still main (LevelLoading's StaticCamera),
-	   so Add_Camera left it out; once this level's objects are destroyed it takes over. */
 	if (m_MainCamera.expired() || m_MainCamera.lock()->Is_Destroy())
 	{
 		m_MainCamera.reset();

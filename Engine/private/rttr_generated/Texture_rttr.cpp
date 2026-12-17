@@ -9,8 +9,7 @@ RTTR_REGISTRATION_NAMED(Texture_RTTR)
 	using namespace Meta_Key_Type;
 	using namespace Data_Type_Key;
 	using namespace Data_Tag;
-	using namespace Asset_Type_Key;
-	using namespace Save_Data_Key;
+	using namespace Save_Data_Key;	// not Asset_Type_Key: its Texture key would make the class name Texture ambiguous
 
 	RTTR_Class<Texture>("Texture", "Component")
 		(metadata(Meta_Key_Type::AssetType, Asset_Type_Key::Texture))

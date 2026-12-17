@@ -1,7 +1,6 @@
 #pragma once
 #include "UIImage.h"
 NS_BEGIN(Client)
-// The reference positions the emblem before the wordmark, so the editor selects each rectangle from one atlas.
 class CLIENT_DLL LoadingLogo : public UIImage {
 public:
     LoadingLogo() = default;

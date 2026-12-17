@@ -38,7 +38,7 @@ public:
 	static Unique<ClientApp> Create(const ENGINE_DESC& desc);
 
 private:
-	static ClientApp* s_Instance; // Non-owning access to the Launcher/Editor-owned application.
+	static ClientApp* s_Instance;
 	Unique<UIManager> m_UIManager;
 	Unique<CameraEventSystem> m_CameraEventSystem;
 };

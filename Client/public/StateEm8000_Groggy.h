@@ -3,8 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Dizzy after every third broken plate (0300 -> 0301 for Em8000::Get_GroggyTime -> 0302): it slumps and stops whatever
-// it was doing; its body takes more damage meanwhile (Em8000::TakeDamage).
 class CLIENT_DLL StateEm8000_Groggy final : public StateEm8000
 {
 public:

@@ -29,9 +29,6 @@ Bool State2B_Jump::StateEnterInvoke()
 	auto pl0000 = m_Body.lock();
 	auto prevState = m_States.lock()->Get_CurPl0000State();
 
-	// Letting go of the pod or ending an air dodge drops back into the fall: no new jump, the double jump and the air dodge
-	// stay as they were (the double jump is still there after gliding from the first jump) and m_PrevMoveState is kept for
-	// the landing.
 	if (prevState == Pl0000::PL0000_STATE::POD_GLIDE ||
 		(prevState == Pl0000::PL0000_STATE::EVADE && !m_Movement.lock()->Is_Grounded()))
 	{
@@ -129,7 +126,6 @@ void State2B_Jump::Update(Float timeDelta)
 	if ((m_CanDoubleJump && m_Input.lock()->Is_KeyDown(UBYTE(DIKEYBOARD_SPACE)))
 		|| m_CanDoubleJump && m_Input.lock()->Is_KeyMultiClick(UBYTE(DIKEYBOARD_SPACE)))
 	{
-		// Frees rotation after an evade jump; a sprint jump keeps SPRINT so the landing returns to the sprint.
 		if (m_PrevMoveState != Pl0000::PL0000_STATE::SPRINT)
 			m_PrevMoveState = Pl0000::PL0000_STATE::IDLE;
 
@@ -146,7 +142,6 @@ void State2B_Jump::Update(Float timeDelta)
 		m_CanDoubleJump = false;    // 한 번만 가능하도록
 	}
 
-	// Pod glide: keeping Space held in the air grabs the pod, from the jump's own press as from the double jump's.
 	if (m_Input.lock()->Is_KeyHold(UBYTE(DIKEYBOARD_SPACE), n_GlideHold))
 	{
 		m_States.lock()->Change_State(Pl0000::PL0000_STATE::POD_GLIDE);

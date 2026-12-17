@@ -3,8 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Holding Space in the air (from the jump, the double jump or the air combo): the player hangs from the pod and descends
-// slowly.
 class CLIENT_DLL State2B_PodGlide final : public State2B
 {
 public:
@@ -20,7 +18,6 @@ public:
 private:
 	const Float n_GlideFallSpeed = { 5.f };
 	const Float n_GlideMoveSpeed = { 7.5f };
-	// pl0000_001f / wp3000_001f grab the pod in frames 0~90; the hanging part from frame 100 of 1138 repeats.
 	const Float n_GlideLoopStart = { 100.f / 1138.f };
 
 	Float m_SavedGravity{ 0.f };

@@ -34,7 +34,6 @@ void StateEm0000_Await::Update(Float timeDelta)
 	if (m_Remaining > 0.f)
 		return;
 
-	// Strikes at once in melee reach, and rolls the far attack in its range (Emb001 steps back to blow the trumpet).
 	const Float distance = Get_DistanceToTarget();
 	const auto reach = m_Owner.lock()->Get_AttackReach();
 	const Bool inMelee = distance <= reach.melee;

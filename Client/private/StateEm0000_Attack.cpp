@@ -30,7 +30,6 @@ void StateEm0000_Attack::Update(Float timeDelta)
 		animIndex != ETOI(em0000Anim::TACKLE_GETUP) && animIndex != ETOI(em0000Anim::TRUMPET_END) &&
 		body->Get_AnimationProgress() < n_AimUntil);
 
-	// The clips' root motion carries every attack; it keeps turning only while winding up, and while it blows the trumpet.
 	Em0010Movement::EM0010_MOVEMENT_DATA moveData{};
 	moveData.isAttack = true;
 	moveData.canRotation = aiming && Has_Target();
@@ -60,7 +59,6 @@ void StateEm0000_Attack::Update(Float timeDelta)
 
 void StateEm0000_Attack::StateExitInvoke()
 {
-	// A landed blow slows the root motion (OnAttackHit); the next move starts at full speed again.
 	m_Movement.lock()->Reset_RootMotionStop();
 }
 

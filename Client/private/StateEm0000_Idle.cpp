@@ -32,7 +32,6 @@ void StateEm0000_Idle::Update(Float timeDelta)
 	if (m_Owner.lock()->Is_Dormant())
 		return;
 
-	// Woken: the fanfare clip lowers the trumpet and squares up to whoever broke the statue's sleep.
 	const auto body = m_Body.lock();
 	const uint32 animIndex = body->Get_CurrentAnimationIndex();
 	if (animIndex == ETOI(em0000Anim::STATUE_POSE))
@@ -62,7 +61,6 @@ void StateEm0000_Idle::Update(Float timeDelta)
 		Update_Visit(timeDelta);
 }
 
-// Rest a few seconds, walk to a point 3~8 m from where it was spawned, throw paper there, rest again.
 void StateEm0000_Idle::Update_Visit(Float timeDelta)
 {
 	const auto body = m_Body.lock();

@@ -3,8 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Stands still until it sees the player, then turns to face it and after a short pause picks the next pattern by range
-// and bearing (em8000EmInfo MIN/MAX in cm and DIR/ROT), never the same one twice in a row (NO_2TIME).
 class CLIENT_DLL StateEm8000_Idle final : public StateEm8000
 {
 public:
@@ -30,7 +28,7 @@ private:
 
 	static constexpr Double MinDelay = 0.8;
 	static constexpr Double MaxDelay = 1.8;
-	static constexpr Float FrontAngle = 35.f;		// the blade attacks need the player within this of straight ahead
+	static constexpr Float FrontAngle = 35.f;
 
 public:
 	static Shared<StateEm8000_Idle> Create(const wstring& tag, const Shared<Em8000>& owner);

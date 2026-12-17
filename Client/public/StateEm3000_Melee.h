@@ -3,8 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Phase 1 melee: front stomp (0520) on a close player in front, otherwise the blade mixer (0510-0512) that spins the
-// boss around a 10 m circle and back. Idle also sends a far player here now and then for the mixer.
 class CLIENT_DLL StateEm3000_Melee final : public StateEm3000
 {
 public:

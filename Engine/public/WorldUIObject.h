@@ -22,8 +22,6 @@ public:
     virtual HRESULT Initialize(void* arg) override;
 
 public:
-    // Where a world point falls on UIImage's 1920x1080 canvas (top-left origin, y down) through the main camera;
-    // false behind it.
     static Bool To_Canvas(const Vector3& worldPosition, Vector2& outPosition);
 };
 

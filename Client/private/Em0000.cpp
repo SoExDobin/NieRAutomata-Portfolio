@@ -98,8 +98,6 @@ void Em0000::Submit_RenderGroup()
 
 Em0000::EM0000_STATE Em0000::Choose_Attack(Float distance) const
 {
-	// From the clips' root motion: the punch steps 2 m in, the swing lunges 0.85 m and sweeps the arms past it, the
-	// tackle (only rolled from Chase beyond melee reach) covers about 9.5 m in all. Measured at the body's own size.
 	const Float bodyDistance = distance / m_Transform->Get_Scale().x;
 	if (bodyDistance <= 2.2f)
 		return Helper::Random_Bool(0.7f) ? EM0000_STATE::PUNCH : EM0000_STATE::SWING_LUNGE;

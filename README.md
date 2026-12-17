@@ -77,6 +77,7 @@ Client가 RTTR 문법을 몰라도 타입을 등록하고, 저장된 GUID 참조
 | `Engine/private/LightManager.cpp`, `Light.cpp` | 방향광 · 점광원, 캐스케이드 그림자 |
 | `Engine/public/Shader_CBuffer_Define.h`, `Engine_Rendering_Const.h` | 셰이더와 공유하는 상수 버퍼 정의 |
 | `Client/bin/shaders/DeferredShader.hlsl`, `PostProcessShader.hlsl` | 디퍼드 조명 · SSAO · 후처리 |
+| `Engine/bin/shaders/EngineShaderMaterial.hlsli`, `EnvironmentShader.hlsl` | PBR 조명(Cook-Torrance GGX), IBL: 카메라 자리에서 찍은 HDR 큐브를 prefilter · irradiance · BRDF LUT로 거름 |
 | `Client/bin/shaders/Shader_VtxMesh_Map.hlsl`, `Shader_VtxMeshInstance_Map.hlsl` | 월드 타일 재질. 원작 셰이더 그래프를 패스별로 재구성 |
 | `Client/bin/shaders/EngineShader*.hlsli` | 셰이더 공용 상수 버퍼 · 재질 · 정점 정의 |
 

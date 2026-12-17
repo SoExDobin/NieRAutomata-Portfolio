@@ -32,8 +32,6 @@ public:
 	HRESULT Prepare_NamedTextures(const vector<pair<string, filesystem::path>>& textures,
 		const MaterialParameters& parameters = {});
 	HRESULT Bind_NamedTextures(const Shared<Shader>& shader) const;
-	/* alphaClip false binds clip value 0: the shadow pass draws preset-less models (the far _SHADOW
-	   proxies) solid, since only preset materials carry a clip value meant for shadows. */
 	HRESULT Bind_DefaultTexture(const Shared<Shader>& shader, Bool alphaClip = true) const;
 
 private:
@@ -46,11 +44,8 @@ private:
 
 
 public:
-	/* Texture files are shared: every material naming the same file (a tile model, its _LOD model and their
-	   presets all point at the tile's Textures folder) gets the same SRV, so each file is uploaded once. */
 	static HRESULT Load_SharedTexture(ID3D11Device* device, const filesystem::path& path,
-		ComPtr<ID3D11ShaderResourceView>& outSRV);
-	// Drops cached textures no material holds any more (level unload), or every entry (shutdown).
+		ComPtr<ID3D11ShaderResourceView>& outSRV, Bool srgb);
 	static void Release_TextureCache(Bool releaseAll);
 
 public:

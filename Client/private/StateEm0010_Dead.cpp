@@ -107,7 +107,6 @@ void StateEm0010_Dead::Enter_BlowAway()
 		away = -owner->Get_Transform()->Get_Look();
 	away.Normalize();
 
-	// A ballistic launch: Movement integrates gravity and clears the velocity on landing. No root motion on top.
 	Em0010Movement::EM0010_MOVEMENT_DATA moveData{};
 	moveData.isMove = false;
 	moveData.isAttack = false;

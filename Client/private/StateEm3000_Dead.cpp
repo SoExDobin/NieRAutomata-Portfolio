@@ -21,7 +21,6 @@ Bool StateEm3000_Dead::StateEnterInvoke()
 	m_Body.lock()->End_Attacks();
 	m_Movement.lock()->Set_MovementData({});
 	Play(ANIM::SCREAMING, false, 0.2f);
-	// Her last words start as she goes down, before the blast; the Pod's kill confirmation follows them.
 	if (const auto client = ClientApp::GetInstance())
 		client->Get_UIManager()->Queue_Scenario(COMMUNICATION_CUE::AFTER_EM3000);
 	return true;

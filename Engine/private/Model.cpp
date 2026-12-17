@@ -54,7 +54,6 @@ namespace
 		return true;
 	}
 
-	// Optional "parameters" object of one material. Missing keys keep the MaterialParameters defaults.
 	Bool Parse_MaterialParameters(const json& item, MaterialParameters& out, string& outError)
 	{
 		if (!item.contains("parameters"))
@@ -396,7 +395,6 @@ HRESULT Model::Initialize_Prototype(const tChar* modelFilePath, const Matrix& pr
 
 	if (FAILED(Ready_Bones(in)))
 		return E_FAIL;
-	// The bones still hold the file's rest transforms; the first animation update below poses them.
 	m_BindBoneMatrices.clear();
 	for (const auto& bone : m_Bones)
 	{
@@ -455,8 +453,6 @@ HRESULT Model::Set_ModelTag(const wstring& tag)
 	auto prototype = GAME_INSTANCE->Get_Model(levIndex, tag.c_str());
 	if (!prototype) return E_FAIL;
 
-	// ── 핵심 방어 코드 ──
-	// 1. 자기 자신이 복사 대상(프로토타입)일 경우
 	if (prototype.get() == this)
 	{
 		m_ModelTag = tag;
@@ -474,8 +470,6 @@ HRESULT Model::Set_ModelTag(const wstring& tag)
 	// 2. 기존 리소스 정리
 	On_Destroy();
 
-	// 3. 데이터 깊은 복사 (프로토타입으로부터)
-	// A replaced tag (Level 4 asked for em0010) resolves to the stand-in, which keeps its own tag and material settings.
 	m_ModelTag = prototype->m_ModelTag;
 	m_PreLocalTransformMatrix = prototype->m_PreLocalTransformMatrix;
 	m_ResourceRootPath = prototype->m_ResourceRootPath;
@@ -682,8 +676,6 @@ HRESULT Model::BindAndBeginMaterial(const Shared<Shader>& shader, uint32 meshInd
 	if (!shader || meshIndex >= m_Meshes.size() || !m_Meshes[meshIndex]) return E_INVALIDARG;
 	const uint32 materialIndex = m_Meshes[meshIndex]->Get_MaterialIndex();
 	if (materialIndex >= m_Materials.size() || !m_Materials[materialIndex]) return E_INVALIDARG;
-	/* 그림자 패스는 재질을 평소처럼 묶고(알파 컷용 알베도·clip 값) 깊이 전용 ShadowCompatible로 시작한다.
-	   모델 셰이더는 모두 이 패스를 가지므로, 없으면 설정 오류로 실패시킨다. */
 	static const string shadowPassName{ "ShadowCompatible" };
 	const Bool shadowPass = GAME_INSTANCE->Is_ShadowPass();
 	if (shadowPass && !shader->Has_Pass(shadowPassName)) return E_FAIL;
@@ -741,8 +733,6 @@ const wstring& Model::Get_AnimationNameByIndex(uint32 index)
 void Model::Update_ModelAnimation(Float timeDelta)
 {
 	if (!m_IsActive || !m_IsSkeletal) return;
-	// Without clips the bones keep their bind values. Pose them there again so a last-frame override (a part's cloth)
-	// is not read back as this frame's pose.
 	if (m_Animations.empty())
 	{
 		for (auto& bone : m_Bones)
@@ -803,7 +793,6 @@ void Model::Set_Animation(uint32 index, Float blendDuration)
 		return;
 	}
 	if (!m_IsBlending && m_CurrentAnimIndex == index) return;
-	// A zero-blend request snaps even onto the clip being blended in, so a part left mid-blend can be put back in step.
 	if (m_IsBlending && m_NextAnimIndex == index && blendDuration > 0.0001f) return;
 
 	m_Tracker->Reset();
@@ -1033,8 +1022,6 @@ Bool Model::Compute_PosedBounds(BoundingBox& outBounds, int32 meshIndex)
 
 	Update_SkinMatrices();
 
-	// Each bone moves the bind-space box of the vertices it dominates. Blending keeps vertices close to
-	// that box, so this frames the current pose (root motion and the pre-transform included) tightly.
 	Bool hasBounds = false;
 	for (uint32 i = 0; i < m_Meshes.size(); ++i)
 	{
@@ -1121,8 +1108,6 @@ Matrix Model::Get_BoneMatrix(uint32 boneIndex) const
 {
 	if (boneIndex >= m_Bones.size())
 		return Matrix::Identity;
-	// Before the first animation update or draw the combined matrices are not built; answer with the bones' local
-	// transforms as they stand (the first clip's first frame once clips are loaded, see Get_BindBoneMatrix).
 	if (!m_HasPose)
 		for (const auto& bone : m_Bones)
 			bone->Update_CombinedTransformationMatrix(m_Bones, m_PreLocalTransformMatrix);
@@ -1187,8 +1172,6 @@ const TRANSFORM_FRAME& Model::Get_RootTransformVelocity(uint32 nodeIndex)
 	}
 	m_TransformFrame.scale = Vector3::One;
 
-	/* 채널 델타는 루트 본의 부모 공간 값이다. 부모의 결합 행렬(모델 설정의 스케일·회전 포함)로 옮겨
-	   이번 프레임에 모델이 움직인 거리를 모델 공간으로 돌려준다. 루트 결합 = 루트 로컬 × 부모 결합. */
 	if (nodeIndex < m_Bones.size())
 	{
 		const Shared<Bone>& root = m_Bones[nodeIndex];
@@ -1211,9 +1194,6 @@ void Model::Set_LocalRootNode(uint32 nodeIndex)
 
 HRESULT Model::Render_Meshes(const Shared<Shader>& shader, const vector<uint32>& meshIndices)
 {
-	/* 호출 한 번이 한 오브젝트의 그리기다. 호출자가 넣어 둔 월드 행렬 같은 값은 첫 메시의 Begin이
-	   적용하고, 그 뒤로는 메시 사이에 바뀌는 셰이더 값이 없으므로 재질이 같으면 텍스처·패스가 이미
-	   적용된 상태로 그린다. 스켈레탈 모델은 메시마다 본 행렬이 바뀌므로 매번 바인딩한다. */
 	const Bool skipSameMaterial = !m_IsSkeletal;
 	uint32 boundMaterial = UINT32_MAX;
 	for (const uint32 meshIndex : meshIndices)
@@ -1294,7 +1274,6 @@ HRESULT Model::Ready_Meshes(ifstream& in, Bool isAnim)
 		}
 		else
 		{
-			// Version 2 static vertex: no second UV or color. The second UV repeats the first; color is white.
 			vector<VTXMESH_V2> legacy(numVertex);
 			in.read(reinterpret_cast<Char*>(legacy.data()), numVertex * sizeof(VTXMESH_V2));
 			modelData.vertices.resize(numVertex);
@@ -1438,7 +1417,6 @@ HRESULT Model::Read_AnimationData(ifstream& in, MODEL_ANIMATION& animationData,
 		if (!in || channelData.numKeyFrames == 0 || channelData.numKeyFrames > MaxKeyFrameCount)
 			return E_FAIL;
 
-		// A shared animation bank (2B .anim on A2) drives bones this model does not have; those channels are skipped.
 		if (!hasStoredChannelCount && channelData.boneIndex < 0)
 		{
 			in.seekg(static_cast<std::streamoff>(channelData.numKeyFrames) * sizeof(KEYFRAME), std::ios::cur);
@@ -1721,7 +1699,6 @@ HRESULT Model::Bind_BoneMatrices(const Shared<Shader>& shader, const Char* const
 
 void Model::Update_SkinMatrices()
 {
-	// Without an animation update (edit mode) the combined matrices were never built; use the bind pose.
 	if (!m_HasPose)
 	{
 		for (auto& bone : m_Bones)
@@ -1791,7 +1768,6 @@ Shared<Component> Model::Clone(void* arg)
 
 	MODEL_DESC& desc = *static_cast<MODEL_DESC*>(arg);
 
-	// An empty tag is a model with no resource yet; the owner fills it from its saved ModelTag (WorldMap tiles).
 	if (desc.modelTag.empty())
 	{
 		auto model = make_shared<Model>(*this);

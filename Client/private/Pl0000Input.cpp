@@ -38,9 +38,6 @@ void Pl0000Input::On_Enable()
 	ScriptComponent::On_Enable();
 }
 
-// ===================================================================
-// 매 프레임 갱신
-// ===================================================================
 void Pl0000Input::Update_Pl0000_InputState(Float timeDelta)
 {
 	if (!Is_Active() || !GAME_INSTANCE->Get_InputEnabled())
@@ -92,9 +89,6 @@ void Pl0000Input::Update_Pl0000_InputState(Float timeDelta)
 	}
 }
 
-// ===================================================================
-// 키 상태 전이 (DOWN → PRESSED → UP → NONE)
-// ===================================================================
 void Pl0000Input::Update_Pl0000_KeyState(Byte rawState, INPUT_INFO &outInfo, Float timeDelta)
 {
 	Bool isPressed = (rawState & 0x80) != 0;
@@ -140,9 +134,6 @@ void Pl0000Input::Update_Pl0000_KeyState(Byte rawState, INPUT_INFO &outInfo, Flo
 	}
 }
 
-// ===================================================================
-// WASD 통합 제어 (Bool)
-// ===================================================================
 Bool Pl0000Input::Is_WASD_None() const
 {
 	return Is_None(UBYTE(DIKEYBOARD_W)) && Is_None(UBYTE(DIKEYBOARD_A)) &&
@@ -355,9 +346,6 @@ Bool Pl0000Input::Is_SD_DoubleClickedHold(Float holdThreshold) const
 	return false;
 }
 
-// ===================================================================
-// 마우스 콤보 큐 판별
-// ===================================================================
 Bool Pl0000Input::Is_MouseComboMatch(const vector<Engine::DIMB> &pattern) const
 {
 	if (m_MouseComboQueue.size() != pattern.size())
@@ -392,9 +380,6 @@ Engine::DIMB Pl0000Input::Get_MouseComboLast() const
 	return m_MouseComboQueue.back();
 }
 
-// ===================================================================
-// 팩토리
-// ===================================================================
 Shared<Pl0000Input> Pl0000Input::Create(const ComPtr<ID3D11Device> &device, const ComPtr<ID3D11DeviceContext> &context)
 {
 	auto prototype = make_shared<Pl0000Input>(device, context);

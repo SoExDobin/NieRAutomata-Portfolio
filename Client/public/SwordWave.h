@@ -12,11 +12,6 @@ NS_BEGIN(Client)
 
 class Pl0000Parts;
 
-// What one sword swing leaves: the slash crescent (mesh ef0901) laid in the plane the blade swept stays there as the
-// trail (wpf000.eff/111, refraction only), while a thick glass crescent wave flies off along the player's
-// facing, lying across its flight as the swing did, dragging a short tunnel of torn slash crescents (coreeff 007).
-// The wave's collider is on the PlayerWeapon layer, so it cancels enemy bullets as the blade does, and it pierces
-// monsters (one hit each).
 class CLIENT_DLL SwordWave final : public GameObject
 {
 public:
@@ -30,9 +25,6 @@ public:
 	void Submit_RenderGroup() override;
 	void OnCollisionStay(const Shared<Collider>& ownCollider, const Shared<Collider>& targetCollider) override;
 
-	// A swing's attack window opened: follow the blade tip (bone0 offset) until the swing plane is known, then fly.
-	// roll (degrees) is the swing's own wave roll about the facing from the original data (its z rotation); without
-	// it the wave lies in the measured swing plane.
 	void Swing(const Shared<Pl0000Parts>& weapon, const Vector3& tipOffset, ATK_TYPE attackType, const optional<Float>& roll);
 	Bool Is_Idle() const { return m_Phase == PHASE::IDLE; }
 
@@ -57,7 +49,7 @@ private:
 	optional<Float> m_Roll{};
 	Vector3 m_TipOffset{};
 	Vector3 m_LastTip{};
-	Vector3 m_Spin{};		// sum of r x dTip about the pivot: its direction is the swing plane's normal
+	Vector3 m_Spin{};
 	Float m_Swept{};		// radians the tip has turned about the pivot so far
 	Float m_Age{};
 	int32 m_BoneIndex{ -1 };

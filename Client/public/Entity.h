@@ -19,7 +19,7 @@ public:
 		Float		damage{ 0.f };
 		Float		groggyWeight{ 0 };
 		Float		knockbackForce{ 1.f };
-		Bool		blowAway{ false };	// a killing blow throws the body back (shockwave, pod laser, heavy sword)
+		Bool		blowAway{ false };
 
 		Vector3		hitPosition{ 0.f, 0.f, 0.f };
 		Quaternion	hitRotation{ 0.f, 0.f, 0.f, 1.f };	// +Y is the way hit sparks fly (sword swing, bullet bounce)

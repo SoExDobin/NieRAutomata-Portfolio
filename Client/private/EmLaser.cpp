@@ -15,8 +15,6 @@ EmLaser::~EmLaser() { Stop_ShotSound(); }
 
 HRESULT EmLaser::Initialize_Prototype()
 {
-	// Pl0000::TryEvade refuses a dash evasion when the attacker is on the Bullet layer, so this attack hands itself in as
-	// the attacker: it has to be avoided by moving or jumping, not dodged.
 	m_LayerMask.Set_Layer(L"Bullet");
 	return GameObject::Initialize_Prototype();
 }
@@ -95,11 +93,9 @@ Float EmLaser::Get_BeamLength() const
 {
 	if (m_Aimed)
 	{
-		// Nothing shows while the muzzle charges; then the beam shoots out to the floor it points at and on along it.
 		const Float t = std::clamp((m_Age - AimedChargeTime) / FireGrowTime, 0.f, 1.f);
 		return m_AimedLength * t * (2.f - t);
 	}
-	// The guide lines grow out from the skirt, and the beams shoot out over them when they fire.
 	const Bool warning = m_Age < WarnTime;
 	const Float grow = warning ? m_Age / GuideGrowTime : (m_Age - WarnTime) / FireGrowTime;
 	const Float t = std::clamp(grow, 0.f, 1.f);
@@ -151,7 +147,6 @@ void EmLaser::Update(Float timeDelta)
 	}
 	if (const Shared<GameObject> owner = Get_Parent(); owner && !m_Aimed)
 		m_Center = owner->Get_Transform()->Get_Position();
-	// The shot plays as a loop only so it can be cut off when the beams go out; it is longer than the sweep.
 	if (!firing && m_Age >= warnTime)
 		m_ShotSound = GAME_INSTANCE->PlaySound3D(L"em3000_laser_shot", SoundVolume, m_Center, SoundNear, SoundFar, true);
 	// Glitch once as the beams fire; let it fade while the beams keep burning.
@@ -211,7 +206,6 @@ void EmLaser::Hit_PlayerAimed()
 	damage.attackType = ATK_TYPE::LIGHT;
 	damage.damage = Damage;
 
-	// Over the ground past where it lands, a grounded player within its width is hit; a jump clears it.
 	for (size_t k = 1; k < m_GroundPath.size(); ++k)
 	{
 		const Vector3 from = m_GroundPath[k - 1], piece = m_GroundPath[k] - from;
@@ -227,8 +221,6 @@ void EmLaser::Hit_PlayerAimed()
 		}
 	}
 
-	// Down from the eye: the closest points of the beam and of the player's body (a vertical segment up from the feet),
-	// clamped to both.
 	const Vector3 beam = m_AimDirection * reach;
 	const Vector3 body{ 0.f, PlayerHeight, 0.f };
 	const Vector3 gap = m_Center - feet;
@@ -269,8 +261,6 @@ void EmLaser::Late_Update(Float timeDelta)
 	const Float length = Get_BeamLength();
 	const Float widthScale = Get_WidthScale();
 
-	// Each beam's start and direction; side lies flat for the guide lines on the floor, facing turns about the beam to
-	// face the camera (the beams, the bolts and the haze).
 	struct BEAM { Vector3 start, axis, side; };
 	const auto facing = [&camera](BEAM beam, Float along)
 	{
@@ -279,8 +269,6 @@ void EmLaser::Late_Update(Float timeDelta)
 		beam.side.Normalize();
 		return beam;
 	};
-	// Each drawn piece runs `lengths` metres from its start, `alongs` metres down the whole beam, so the aimed beam's
-	// fade and noise run on from its slant down to the floor into its run along it.
 	array<BEAM, NumBeams> guides{}, beams{};
 	array<Float, NumBeams> lengths{}, alongs{};
 	lengths.fill(length);
@@ -318,7 +306,6 @@ void EmLaser::Late_Update(Float timeDelta)
 	if (FAILED(m_Context->Map(m_VertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
 	auto* vertices = static_cast<VTXMESH*>(mapped.pData);
 	uint32 used = 0;
-	// A strip along a beam from `from` to `to` metres out: u runs from uFrom to uTo along it, v from 0 to 1 across it.
 	const auto strip = [&](const BEAM& beam, Float from, Float to, Float width, Float uFrom, Float uTo,
 		const Vector3& tintFrom, const Vector3& tintTo)
 	{
@@ -338,7 +325,6 @@ void EmLaser::Late_Update(Float timeDelta)
 		}
 	};
 
-	// Lightning: one bolt image a frame, laid in squares that shift and flip at every swap so the bolts jump about.
 	const uint32 frame = static_cast<uint32>(m_Age * LightningRate);
 	const Float shift = fmodf(frame * 0.618f, 1.f);
 	const auto bolts = [&](const BEAM& beam, uint32 seed, Float size, uint32 count, Float boltLength, const auto& tintAt)
@@ -352,8 +338,6 @@ void EmLaser::Late_Update(Float timeDelta)
 			strip(beam, from, to, size, flip ? 1.f : 0.f, flip ? 0.f : 1.f, tintAt(from), tintAt(to));
 		}
 	};
-	// The muzzles crackle where the beams leave the skirt, charging up through the wind-up and flickering at full strength
-	// while the beams fire: two camera-facing bolts over each beam's start, one large and one smaller.
 	const Float charge = warning ? MuzzleChargeFrom + (1.f - MuzzleChargeFrom) * m_Age / warnTime : 1.f;
 	const uint32 muzzleCount = m_Aimed ? 1u : NumBeams;
 	const auto muzzles = [&]()
@@ -383,16 +367,12 @@ void EmLaser::Late_Update(Float timeDelta)
 		}
 		Add_Draw("RingHaze", HazeImage, 0, used);
 
-		// The guide lines: thin glowing red lines on the floor, growing out from the skirt. The aimed beam has none, only
-		// its charging muzzle.
 		const uint32 guidesFirst = used;
 		if (!m_Aimed)
 			for (const BEAM& guide : guides)
 				strip(guide, 0.f, length, GuideWidth, 0.f, 1.f, GuideTint, GuideTint);
 		Add_Draw("SoftBeam", HazeImage, guidesFirst, used);
 
-		// Sparks crackling along them, standing up to face the camera, growing stronger as the laser charges, then the
-		// muzzles.
 		const uint32 boltsFirst = used;
 		if (!m_Aimed)
 			for (uint32 i = 0; i < NumBeams; ++i)
@@ -410,8 +390,6 @@ void EmLaser::Late_Update(Float timeDelta)
 			strip(beams[i], 0.f, lengths[i], HazeWidth * widthScale, alongs[i] * HazeTiling, (alongs[i] + lengths[i]) * HazeTiling,
 				haze * weaken(alongs[i]), haze * weaken(alongs[i] + lengths[i]));
 		Add_Draw("RingHaze", HazeImage, 0, used);
-		// A narrow deep-red glow blended over the floor (added red would turn orange on the grass), then a brighter red
-		// band and the hot core added over it. u runs over the whole beam, so its far end fades only once.
 		const auto u = [length](Float along) { return length > 0.f ? along / length : 0.f; };
 		const uint32 glowFirst = used;
 		for (uint32 i = 0; i < beamCount; ++i)
@@ -423,7 +401,6 @@ void EmLaser::Late_Update(Float timeDelta)
 				strip(beams[i], 0.f, lengths[i], width * widthScale, u(alongs[i]), u(alongs[i] + lengths[i]), tint, tint);
 		Add_Draw("SoftBeam", HazeImage, beamsFirst, used);
 
-		// Bolts along each beam, fading out with its far end (SoftBeam fades over its last 45%), then the muzzles.
 		const uint32 boltsFirst = used;
 		for (uint32 i = 0; i < beamCount; ++i)
 		{
@@ -464,7 +441,6 @@ HRESULT EmLaser::Render()
 
 void EmLaser::Submit_RenderGroup()
 {
-	// The haze reads the lit screen copied before this group; depth-tested against the opaque scene.
 	if (m_NumDraws > 0) GAME_INSTANCE->Add_RenderGroup(RENDERGROUP::DISTORTION, shared_from_this());
 }
 

@@ -41,20 +41,14 @@ namespace Client {
 namespace
 {
 	constexpr Float PodLaserCooldownTime = 10.f;
-	// A target picked with G lets go only past this distance (or when it dies), so it holds when the player turns away.
 	constexpr Float ManualLockRange = 30.f;	// 1.5x the original 20 m, with the wider G pick range
-	// Taking or dropping that lock clicks like the original's UI (core_target_lockon/lockoff).
 	constexpr SOUNDCHANNEL LockOnChannel = SOUNDCHANNEL::CHANNEL_2;
 	constexpr Float LockOnVolume = 0.5f;
-	// Taking a hit glitches the screen (Game::Start_ScreenGlitch), harder and longer for one that knocks 2B back.
-	// Tuned on screen.
 	constexpr Float HitGlitch = 0.65f;
 	constexpr Float HitGlitchTime = 0.25f;
 	constexpr Float HeavyHitGlitch = 1.15f;
 	constexpr Float HeavyHitGlitchTime = 0.45f;
 
-	// Each level's music, cut from the OST to its intro and one turn of its loop: the file's end runs on into loopStartMs.
-	// The volumes level the tracks with the boss opera (BGM_Bt_Opera at 0.5).
 	struct LEVEL_BGM
 	{
 		LEVEL level;
@@ -93,7 +87,6 @@ void Pl0000::Draw_LightWeapon()
 }
 Bool Pl0000::Is_LightGround7Playing() const
 {
-	// The next index is the clip being played or blended into; the current one is still the sixth hit during the blend.
 	const uint32 seventh = ETOI(PL0000_STATE::LIGHT_GROUND7);
 	return m_MainBody && m_MainBody->Get_NextAnimationIndex() == seventh &&
 		(m_MainBody->Get_CurrentAnimationIndex() != seventh || !m_MainBody->Is_AnimationFinished());
@@ -101,8 +94,6 @@ Bool Pl0000::Is_LightGround7Playing() const
 
 void Pl0000::Sheathe_LightWeapon()
 {
-	// The seventh hit owns the sword until it has played out and the sword has flown back. Leaving it early means a new
-	// action, so the sword comes straight back to be sheathed.
 	if (m_LightWeapon && m_LightWeapon->Is_Thrown())
 	{
 		if (Is_LightGround7Playing())
@@ -180,7 +171,6 @@ HRESULT Pl0000::Initialize(void* arg)
 		LOG_ERROR(L"Failed to Initialize GameObject {}", m_ObjectName);
 		return E_FAIL;
 	}
-	// Registered after GameObject::Initialize so the event goes to the level this player was placed in.
 	GAME_INSTANCE->Add_Instance_Event(Get_LevelIndex(), L"Add_Owner_To_Camera", [&]()
 		{
 			auto camera = GAME_INSTANCE->Get_MainCamera();
@@ -191,31 +181,6 @@ HRESULT Pl0000::Initialize(void* arg)
 			}
 
 #ifdef _DEBUG
-			//Entity::DAMAGE_INFO dmgInfo{};
-			//dmgInfo.attackType = ATK_TYPE::LIGHT;
-			//dmgInfo.attackerPos = m_Transform->Get_Position() + Vector3{ 0.f, 0.f, -10.f };
-			//dmgInfo.damage = 25.f;
-			//dmgInfo.groggyWeight = 10;
-			//dmgInfo.knockbackForce = 0.5f;
-			//// 2. 총알 공통 속성 세팅 (정지 상태 고정)
-			//Bullet::BULLET_DESC desc{};
-			//desc.isPermanent = false;
-			//desc.damageInfo = dmgInfo;
-			//desc.resourceTag = L"candy";         // 💡 테스트용 모델이 잘 뜨는지 확인
-			//desc.targetLayer = L"Player";
-			//desc.speed = 0.0f;                   // 스피드 0
-			//desc.maxDistance = 9999.f;
-			//desc.direction = m_Transform->Get_Look();
-			//
-			//Float spawnHeight = m_Transform->Get_Position().y + 1.f; // 공중에 깔려면 y값을 적절히 조절하세요 (ex: 1.0f)
-			//for (int x = -1; x <= 2; ++x)
-			//{
-			//	for (int z = -1; z <= 2; ++z)
-			//	{
-			//		desc.initialPosition = Vector3(static_cast<Float>(x), spawnHeight, static_cast<Float>(z));
-			//		GAME_INSTANCE->Instantiate<Bullet>(L"Bullet", ETOI(LEVEL::GAMEPLAY), &desc);
-			//	}
-			//}
 #endif
 
 		});
@@ -279,8 +244,6 @@ void Pl0000::Update(Float timeDelta)
 	if (m_InvincibleTimer > 0.f)
 		m_InvincibleTimer -= unscaledDelta;
 
-	// G locks onto the nearest monster ahead of the camera; pressed again it moves to another one, or lets go when there
-	// is none. Either way the lock is the player's own until it lets go.
 	if (m_Pl0000Input->Is_KeyDown(UBYTE(DIKEYBOARD_G)))
 	{
 		const auto camera = GAME_INSTANCE->Get_MainCamera();
@@ -325,7 +288,6 @@ void Pl0000::Update(Float timeDelta)
 	if (m_LockOnTarget.expired())
 		m_IsManualLock = false;
 
-	// The pod laser is a skill on a cooldown: one press from any ground state plays the whole shot.
 	if (m_PodLaserCooldown > 0.f)
 		m_PodLaserCooldown -= timeDelta;
 	else if (m_Pl0000Input->Is_KeyDown(UBYTE(DIKEYBOARD_E)) && m_Pl0000Movement->Is_Grounded())
@@ -390,8 +352,6 @@ void Pl0000::TakeDamage(const DAMAGE_INFO& dmgInfo)
 {
 	const Shared<GameObject> attacker = dmgInfo.attacker.lock();
 	if (TryEvade(attacker)) return;
-	// The invincibility a perfect dodge leaves behind doesn't stop bullets either (Em3000's lasers, rings and homing
-	// shots are on the Bullet layer): they have to be outrun or jumped.
 	const Bool isBullet = attacker && attacker->Get_LayerMask().Get_Layer() == m_BulletLayerIndex;
 	if (isBullet ? m_IsInvincible : Is_Invincible_Active()) return;
 
@@ -480,12 +440,6 @@ HRESULT Pl0000::Ready_PartObjects()
 	heavyHalo.handAnchor = m_HeavyWeapon;
 	heavyHalo.bladeStart = -0.6f;
 	heavyHalo.bladeEnd = -1.82f;
-	// The halo rides the blade frame (bone0, blade along -Z), so it only slides along the blade.
-	// Halo_core093.model is core.eff/093 in its own units (circuit radius 0.175); the light sword takes 092, half of it.
-	// Both are drawn 1.5 times that size on request (2026-10-05), so the heavy circuit reaches 0.26 from the blade axis.
-	// Positions measured on the weapon meshes, whose cross-sections are centred on the blade axis: the heavy ring
-	// circles the chained guard (wp0220 0.40~0.60 from bone0, half-width 0.156), the light ring the grip just behind
-	// the tsuba (wp0070 +0.15, radius 0.098).
 	heavyHalo.localMatrix = Matrix::CreateScale(1.5f) *
 		Matrix::CreateTranslation(Vector3{ 0.f, 0.f, -0.5f });
 	if (FAILED(Add_Child(Get_LevelIndex(), L"WeaponHalo", L"WeaponHaloHeavy", &heavyHalo)))
@@ -558,7 +512,6 @@ HRESULT Pl0000::Ready_Components()
 	if ((m_Pl0000States = Add_Component<Pl0000StateMachine>(ETOI(LEVEL::GAMEPLAY))))
 	{
 		auto pl0000 = static_pointer_cast<Pl0000>(shared_from_this());
-		// The amusement park (Level 4) plays A2 (Pl0000Body): only her right-click attacks differ from 2B's.
 		const Bool isA2 = Get_LevelIndex() == ETOI(LEVEL::AMUSEMENT_PARK);
 		const wstring attackGroundTag = Helper::To_wString(magic_enum::enum_name(PL0000_STATE::ATTACK_GROUND));
 		const wstring attackAirTag = Helper::To_wString(magic_enum::enum_name(PL0000_STATE::ATTACK_AIR));
@@ -629,10 +582,7 @@ void Pl0000::Trigger_GlobalLag(Float timeScale, Float duration)
 
 void Pl0000::Swing_SwordWave(const Shared<Pl0000Parts>& weapon)
 {
-	// The wave measures the swing at the blade tip on bone0 (engine Z = -wmb Z): wp0070 ends at -1.155, wp0220 at -1.82.
 	const Bool heavy = weapon == m_HeavyWeapon;
-	// Light swings take their wave's roll (degrees) from the swing's wpf000 record, the z rotation of the first FWK
-	// with a rotation: pl0000_0100..0105 -> wpf000 010..015, air 0130..0132 -> 040..042, run 0180 -> 051.
 	using LIGHT = WP0070Body::WP0070_STATE;
 	static const unordered_map<uint32, Float> LightWaveRolls{
 		{ ETOI(LIGHT::LIGHT_GROUND1), -50.f }, { ETOI(LIGHT::LIGHT_GROUND2), 225.f }, { ETOI(LIGHT::LIGHT_GROUND3), 0.f },

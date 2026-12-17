@@ -1,8 +1,6 @@
 #pragma once
 #include "EngineManager.h"
 
-/// PhysX 타입은 이 헤더로 새어나오지 않는다. Client/Editor는 Game 파사드만 쓰고
-/// SDK 헤더를 직접 include 하지 않는다.
 namespace physx
 {
 	class PxFoundation;
@@ -27,8 +25,6 @@ namespace JPH
 
 NS_BEGIN(Engine)
 
-/// 캐릭터 컨트롤러 생성 인자. PhysX 타입 없이 Client가 채운다.
-/// PhysX 캡슐의 전체 높이는 height + radius * 2 이다.
 struct CHARACTER_CONTROLLER_DESC
 {
 	Float radius{ 0.35f };
@@ -56,7 +52,6 @@ struct QUERY_SHAPE_DESC
 	Float radius{};
 };
 
-/// 소프트바디(본 사슬) 생성 인자. 정점 하나가 관절 하나에 붙고, 관절은 Create_SoftBody·Simulate_SoftBody에 주는 월드 행렬 배열의 인덱스다.
 struct SOFTBODY_DESC
 {
 	struct VERTEX
@@ -149,9 +144,6 @@ public:
 	void    Release_Controller(uint32 handle);
 
 public:
-	/* 게임플레이 콜라이더(공격·시야·회피 볼륨)의 쿼리 전용 도형. 시뮬레이션에는 끼지 않고
-	   overlap으로만 찾는다. 지면 레이와 캐릭터 컨트롤러는 이 도형을 보지 않는다. */
-	/// layerBit·maskBits는 LayerMask 규칙 그대로다. 두 도형이 서로의 마스크에 들 때만 겹침으로 본다.
 	uint32 Add_QueryShape(const QUERY_SHAPE_DESC& desc, uint32 layerBit, uint32 maskBits);
 	/// 바뀐 것만 PhysX에 넘긴다. 가만히 있는 볼륨은 쿼리 트리를 건드리지 않는다.
 	void   Update_QueryShape(uint32 handle, const QUERY_SHAPE_DESC& desc, uint32 layerBit, uint32 maskBits);
@@ -160,9 +152,6 @@ public:
 	void   Overlap_QueryShape(uint32 handle, _Out_ vector<uint32>& outHandles) const;
 
 public:
-	/* 소프트바디. 물리 씬 스텝에 넣지 않고, 소유 오브젝트가 이번 프레임 포즈를 낸 직후 Simulate_SoftBody로 바로 돌린다.
-	   그래서 몸보다 한 프레임 늦지 않고 프레임레이트와도 어긋나지 않는다. 부딪히는 것은 소프트바디 콜라이더뿐이다. */
-	/// jointMatrices가 정점의 기준 자세다. 0이면 실패.
 	uint32 Create_SoftBody(const SOFTBODY_DESC& desc, const vector<Matrix>& jointMatrices);
 	/// 관절을 이번 포즈로 옮기고 timeDelta만큼 돌린다. reset이면 모든 정점을 애니메이션 자리에 멈춰 둔다(첫 프레임, 순간이동).
 	void   Simulate_SoftBody(uint32 handle, const vector<Matrix>& jointMatrices, Float timeDelta, Bool reset, const SOFTBODY_TUNING& tuning,
@@ -171,8 +160,6 @@ public:
 	void   Get_SoftBodyPositions(uint32 handle, _Out_ vector<Vector3>& outPositions) const;
 	void   Release_SoftBody(uint32 handle);
 
-	/// 소프트바디 softBody가 부딪히는 몸 도형. 다른 소프트바디는 이 도형을 지나간다(천이면 clp마다 짝인 clh만 쓴다).
-	/// halfHeight가 0이면 구, 아니면 캡슐이다. 0이면 실패.
 	uint32 Add_SoftBodyCollider(uint32 softBody, Float radius, Float halfHeight);
 	/// 캡슐 축이 from→to를 잇게(구는 from에) 옮긴다.
 	void   Move_SoftBodyCollider(uint32 handle, const Vector3& from, const Vector3& to);
@@ -180,8 +167,6 @@ public:
 
 #ifdef _DEBUG
 public:
-	/// F2: 정적 충돌 삼각형을 면 방향으로 칠한다(바닥 파랑, 벽 주황, 천장 보라, 기준은 컨트롤러 경사 한계).
-	/// 지금 View에 든 칸만 그린다. 장면을 그린 뒤 그 깊이가 묶인 채로 부른다.
 	void Render_StaticDebug();
 
 private:

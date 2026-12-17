@@ -19,7 +19,6 @@ public:
 	{
 		Shader::SHADER_DESC shaderDesc{};
 		wstring modelResourceTag{};
-		// Set to hang the part on one of the boss's bones. The part's root bone sits on that bone at rest.
 		Weak<Model> parentModel{};
 		string parentBoneName{};
 		string rootBoneName{};
@@ -36,9 +35,7 @@ public:
 
 public:
 	Shared<Model> Get_ModelComponent() { return m_Model; }
-	// The phase 1 stagger: the cloth burns away where it hangs (Shader_VtxAnimMesh Burn/BurnEdge), then the part is gone.
 	void Begin_Burn() { if (m_BurnTime < 0.f) m_BurnTime = 0.f; }
-	// Death: the swing stops and the part breaks into its bones' pieces with the body (BoneShatter).
 	void Begin_Shatter(const Vector3& center);
 
 public:
@@ -53,7 +50,6 @@ protected:
 
 private:
 	HRESULT Ready_Components(Shader::SHADER_DESC shaderDesc, const wstring& modelResourceTag);
-	// Puts the bind-pose part onto the parent bone as it is posed now (m_CombinedWorldMatrix).
 	void Update_PartWorldMatrix();
 	// g_BurnProgress of the stagger burn; < 0 while it does not run.
 	Float Get_BurnProgress() const;
@@ -61,7 +57,6 @@ private:
 protected:
 	Shared<Shader>	m_Shader{ nullptr };
 	Shared<Model>	m_Model{ nullptr };
-	// Chains and strings swing on <model tag>_cloth.json; a part without one stays in its bind pose.
 	Shared<SoftBody>	m_SoftBody{ nullptr };
 
 private:

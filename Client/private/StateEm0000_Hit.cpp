@@ -26,7 +26,6 @@ Bool StateEm0000_Hit::StateEnterInvoke()
 	m_HoverRemaining = 0.f;
 	m_Movement.lock()->Set_Gravity(30.f);
 
-	// Always the short DM_MIDDLE flinch, as Em0010's: DM_BIG slid it 3.3 m off every sword blow and broke combos.
 	const em0000Anim reaction = Is_BackAttack() ? em0000Anim::HIT_BACK : em0000Anim::HIT_FRONT;
 	// Every blow restarts the flinch, even when the same clip is already playing.
 	auto model = m_Body.lock()->Get_ModelComponent();
@@ -43,7 +42,6 @@ void StateEm0000_Hit::Update(Float timeDelta)
 	auto body = m_Body.lock();
 	auto movement = m_Movement.lock();
 
-	// The reaction clips push it back along their root motion, as far as the blow's knockback says.
 	Em0010Movement::EM0010_MOVEMENT_DATA moveData{};
 	moveData.isAttack = true;
 	moveData.canRotation = false;
@@ -88,8 +86,6 @@ void StateEm0000_Hit::Update(Float timeDelta)
 		}
 		else if (const auto plunger = m_SlamBy.lock())
 		{
-			// Hit higher than the plunger, it would land after it with the same gravity: it hurries under the sword, its
-			// head below the plunger's feet.
 			const auto transform = m_Owner.lock()->Get_Transform();
 			const Float headAbove = transform->Get_Position().y + SlamBodyHeight * transform->Get_Scale().y
 				- plunger->Get_Transform()->Get_Position().y;
@@ -133,7 +129,6 @@ void StateEm0000_Hit::Start_SlamDown(const Shared<GameObject>& plunger)
 
 void StateEm0000_Hit::Start_AirRehit()
 {
-	// A blow on the way down, the plunge's landing shockwave among them, does not stop the slam to hang it again.
 	if (m_Phase == HIT_PHASE::FALL && !m_SlamBy.expired())
 	{
 		Play_AirAnimation(ETOI(em0000Anim::AIR_REHIT), false);

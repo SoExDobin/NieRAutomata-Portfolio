@@ -8,35 +8,18 @@ using namespace Tool;
 
 namespace
 {
-	/* Tokens are compared case-insensitively after splitting the mesh name on '_', '-', '.', ' '.
-	   Keep every naming rule in these tables; do not scatter name checks into Converter. */
 
-	/* Collision. `HexGround` is the group name the NieR COL batches carry in the shipped
-	   Entry export; it maps 1:1 onto the 401 batches of the raw g11021.col. */
 	const vector<string> COL_TOKENS{ "COL", "COLLISION", "HEXGROUND" };
 
-	/* Placement records. The shipped exports carry none of these yet (LAY data was dropped
-	   on export), so this bucket stays empty until an export includes placements. */
 	const vector<string> INSTANCE_TOKENS{ "INST", "INSTANCE", "LAY", "LAYASSETS", "LAYINSTANCES" };
 
-	/* Shadow-only pass. In the source `.blend` these carry `mesh_group_props.lod_name = "SHADOW"`
-	   with `lod_level = -1`, so they are a separate pass and must not fall into the Lod tiers.
-	   Bridge, MainField and ManHole each ship 34-70 of them; Entry ships none. */
 	const vector<string> SHADOW_TOKENS{ "SHADOW" };
 
-	/* Materials that only shadow geometry uses (NieR shader CNS00). G11221 ships 85 meshes with
-	   `Shadow_Mat3`; 77 are named SHADOW_*, the other 8 (`gareki.057`~`.064`) are not. */
 	const vector<string> SHADOW_MATERIALS{ "SHADOW_MAT3" };
 
-	/* Substrings checked when no whole token matched, for names that glue the marker on
-	   without a delimiter (`lay_layInstances`, `g11021_HexGround001`). */
 	const vector<string> COL_SUBSTRINGS{ "HEXGROUND" };
 	const vector<string> INSTANCE_SUBSTRINGS{ "LAYASSETS", "LAYINSTANCES" };
 
-	/* `materials.json` texture slots per aiTextureType, in priority order. Layered materials
-	   (`mas_concretefloor03` and similar) carry only the numbered layer slots, so layer 1
-	   stands in until the shader blends layers itself. Mask/Light/Env slots use NieR-specific
-	   channel layouts and are left to the material shader work. */
 	struct SOURCE_TEXTURE_SLOT
 	{
 		uint32				typeIndex;
@@ -45,16 +28,12 @@ namespace
 	const vector<SOURCE_TEXTURE_SLOT> SOURCE_TEXTURE_SLOTS{
 		{ aiTextureType_DIFFUSE, { "g_AlbedoMap", "g_AlbedoMap1" } },
 		{ aiTextureType_NORMALS, { "g_NormalMap", "g_NormalMap1" } },
-		/* NieR packed mask (R metal, G gloss, B cavity). No aiTextureType matches it, so it
-		   rides in METALNESS; the runtime Material reads that slot back as g_MaskMap. */
 		{ aiTextureType_METALNESS, { "g_MaskMap" } },
 	};
 
 	constexpr Char LOD_PREFIX[] = "LOD";
 	constexpr size_t LOD_PREFIX_LENGTH = 3;
 
-	/* Trailing `.001` style suffixes are Blender name-collision suffixes, not LOD levels
-	   and not instance ids. They must never decide a role. */
 	Bool Is_BlenderDuplicateSuffix(const string& token)
 	{
 		if (token.size() != 3)
@@ -68,7 +47,6 @@ namespace
 		return true;
 	}
 
-	/* Returns the LOD level for a `LOD`, `LOD0`, `LOD1`... token, or -1 when the token is not LOD. */
 	int32 Parse_LodToken(const string& upperToken)
 	{
 		if (upperToken.size() < LOD_PREFIX_LENGTH)
@@ -160,8 +138,6 @@ Nier_Fbx_Rule::Classification Nier_Fbx_Rule::Classify(const string& meshName, co
 		return result;
 	}
 
-	/* 4. LOD. An explicit LOD0 is still the base visual mesh, so only level >= 1
-	   moves the mesh out of the Mesh bucket. */
 	for (const string& token : tokens)
 	{
 		if (Is_BlenderDuplicateSuffix(token))
@@ -178,8 +154,6 @@ Nier_Fbx_Rule::Classification Nier_Fbx_Rule::Classify(const string& meshName, co
 		return result;
 	}
 
-	/* 5. Default: visual render geometry. A map whose meshes carry no marker at all
-	   converts as one ordinary Mesh asset, which is what an LOD-only export should be. */
 	return result;
 }
 

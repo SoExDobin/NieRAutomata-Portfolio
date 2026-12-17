@@ -10,10 +10,6 @@
 
 namespace
 {
-	/* 원작 ObjectParam의 DistRate를 그대로 쓴다(g11120·g11121·g11220 모두 0.70/0.35/0.10/0.03).
-	   미터로 환산할 공식이 아직 없으므로 겉보기 크기 비율 s = 타일 AABB 반경 / 가장 가까운
-	   면까지의 거리로 읽는다. 값이 내림차순인 것과 자연스럽게 맞는다. DistRate3(0.03)은
-	   LOD3이 아니라 가시성 한계이고, 우리 타일 반경에서는 far plane 밖이라 쓰지 않는다. */
 	constexpr Float LOD_RATE_LEAVE_LOD0{ 0.70f };
 	constexpr Float LOD_RATE_LEAVE_LOD1{ 0.35f };
 	// 경계에서 매 프레임 뒤집히지 않게 하는 폭.
@@ -24,10 +20,6 @@ namespace
 		return material.passName == "MAP_WaterBlend" && material.sourceShaderName.starts_with("Wtr00");
 	}
 
-	/* Layout 소품의 LOD. 소품 ObjectParam의 DistRate(bgd010 1.0/0.9/0.8/0.65, bgd137 0.7/0.2/0.1/0.03)를 타일처럼
-	   겉보기 크기(반지름 / 가장 가까운 면까지 거리) 문턱으로 읽되, 소품은 반지름이 1~5 m라 그대로 쓰면 몇 m 앞에서 바뀐다.
-	   원작 공식이 확인되지 않아 하나의 배율로 맞춘다: 0.05면 반지름 1 m 풀(1.0)은 20 m, 반지름 3 m 나무(0.7)는 86 m에서
-	   LOD1로 내려간다(2026-10-14, 캡처로 조정·사용자 확인 대상). ObjectParam이 없는 컨테이너는 가장 흔한 값을 쓴다. */
 	constexpr Float PROP_LOD_SIZE_SCALE{ 0.05f };
 	constexpr Float DEFAULT_PROP_LOD_RATE0{ 0.7f };
 	constexpr Float DEFAULT_PROP_LOD_RATE1{ 0.2f };
@@ -141,7 +133,6 @@ WorldMap::FOOTSTEP_WATER WorldMap::Get_FootstepWaterAt(const Vector3& footPositi
 {
 	if (!Has_Water()) return FOOTSTEP_WATER::NONE;
 	const auto settings = m_Model->Get_MaterialSettings();
-	// The controller writes the owner's foot position. A dry bridge's support is above this band.
 	constexpr Float shallowDepth = 0.35f;
 	constexpr Float contactTolerance = 0.05f;
 	const Matrix world = m_Transform->Get_WorldMatrix();
@@ -175,8 +166,6 @@ WorldMap::FOOTSTEP_WATER WorldMap::Get_FootstepWaterAt(const Vector3& footPositi
 
 HRESULT WorldMap::Render()
 {
-	/* STATIC 그룹(와 그림자 패스)은 불투명 메시만, DECAL·BLEND 그룹은 그 그룹 재질의 메시만 그린다.
-	   데칼과 반투명(물)은 그림자를 드리우지 않는다. */
 	const RENDERGROUP drawing = GAME_INSTANCE->Get_DrawingGroup();
 	const RENDERGROUP meshGroup = (RENDERGROUP::DECAL == drawing || RENDERGROUP::BLEND == drawing) ? drawing : RENDERGROUP::NONBLEND;
 	const Bool opaquePass = RENDERGROUP::NONBLEND == meshGroup;
@@ -188,15 +177,11 @@ HRESULT WorldMap::Render()
 	if (FAILED(Bind_ShaderResources()))
 		return E_FAIL;
 
-	/* 그림자 패스에서 타일은 레벨 정적 그림자를 구울 때만 그려진다(Renderer::Bake_StaticShadow). 레벨 전체를 한 번
-	   굽는 것이라 카메라 거리로 고른 LOD가 아니라 원본(밴드 0)으로 드리우고, 카메라 밴드 판정도 건드리지 않는다. */
 	const Bool shadowPass = GAME_INSTANCE->Is_ShadowPass();
 	if (shadowPass && !m_LodResolved)
 		Select_Model();
 	const Shared<Model>& model = shadowPass ? m_Model : Select_Model();
 	const uint32 band = shadowPass ? 0 : m_LodBand;
-	/* 밴드0은 원본 모델 전체(원경 링 제외), 밴드1·2는 _LOD.model에서 그 레벨에 속한 메시와 LOD 없는 원본 메시를 그린다.
-	   참조 대신 포인터를 쓰는 이유는 nullptr로 "전체"를 표현하면서 벡터 복사를 피하기 위해서다. */
 	const vector<uint32>* meshOrder = nullptr;
 	if (band == 0 && !m_LodBand0.empty()) meshOrder = &m_LodBand0;
 	else if (band == 1) meshOrder = &m_LodBand1;
@@ -211,8 +196,6 @@ HRESULT WorldMap::Render()
 	// 그림자 패스: 반 대각선이 그 캐스케이드 텍셀 SHADOW_MIN_CASTER_TEXELS개보다 작은 메시는 그림자 맵에 거의 남지 않아 건너뛴다.
 	const Float minCasterExtent = shadowPass ? SHADOW_MIN_CASTER_TEXELS * GAME_INSTANCE->Get_ShadowTexelSize() : 0.f;
 
-	/* 타일이 통째로 화면 밖이면 메시를 하나도 보지 않는다. LOD 없는 원본 메시는 LOD 상자 밖에 있을 수 있으므로
-	   그것을 같이 그릴 때는 원본 상자로 잰다. */
 	const BoundingBox* tileBounds = (0 != band && !drawLodless) ? &m_LodBounds : m_HasModelBounds ? &m_ModelBounds : nullptr;
 	Bool tileVisible = true;
 	if (culling && nullptr != tileBounds)
@@ -233,8 +216,6 @@ HRESULT WorldMap::Render()
 	{
 		m_DrawMeshes.clear();
 		const MESH_WORLD_BOUNDS& meshBounds = Get_MeshWorldBounds(drawModel, worldMatrix);
-		/* 판정할 메시가 둘 이상인 묶음만 묶음 상자를 먼저 판정한다(처음 만날 때 한 번). 하나뿐인 묶음은 메시만 본다.
-		   그리는 순서는 order 그대로 둔다. */
 		const auto isJudged = [&](uint32 i) {
 			return drawModel->Get_MeshRenderGroup(i) == meshGroup && meshBounds.halfDiagonals[i] >= minCasterExtent &&
 				meshBounds.halfDiagonals[i] >= 0.f;
@@ -276,8 +257,6 @@ HRESULT WorldMap::Render()
 			m_DrawMeshes.push_back(i);
 		}
 
-		/* 반투명(물)은 G-buffer를 거치지 않으므로 방향광·그림자·장면 깊이를 직접 받고, 겹쳐도 맞게 섞이도록
-		   카메라에서 먼 메시부터 그린다. */
 		if (RENDERGROUP::BLEND == meshGroup && !m_DrawMeshes.empty())
 		{
 			if (FAILED(GAME_INSTANCE->Bind_ForwardLighting(m_Shader)))
@@ -304,9 +283,6 @@ HRESULT WorldMap::Render()
 			return E_FAIL;
 	}
 
-	/* Layout 소품: 타일과 같은 그룹·그림자 규칙으로 소품 모델마다 인스턴스 draw. 컬링은 소품 배치 상자 단위이고,
-	   그림자 패스에서는 그 상자의 반 대각선으로 최소 캐스터를 판정한다. 타일이 LOD 밴드(1·2)로 그려지는 View에서는
-	   소품을 그리지 않는다(사용자 결정 2026-10-13). 정적 그림자 굽기는 밴드 0이라 소품도 드리운다. */
 	if (m_Props.empty() || 0 != band)
 		return S_OK;
 	// 그림자 굽기와 F5(LOD) 끔은 모든 인스턴스를 원본으로 그린다.
@@ -500,8 +476,6 @@ void WorldMap::Ready_LodBands()
 	m_LodBand2.clear();
 	m_LodlessMeshes.clear();
 
-	/* G11816의 nolowmap_far_01은 놀이공원 전체를 덮는 전경 링이라 우리가 따로 로드한 이웃 타일 위에
-	   저해상도 사본이 겹친다. 이웃 타일을 실제로 그리므로 링은 그리지 않는다. */
 	if (m_Model)
 	{
 		const uint32 numModelMeshes = m_Model->Get_NumMeshes();
@@ -560,8 +534,6 @@ void WorldMap::Ready_LodBands()
 		}
 	}
 
-	/* 원작은 물체마다 LOD를 바꾸므로 LOD가 없는 물체는 멀어져도 원본으로 남는다. 같은 물체 판정은 위의
-	   그룹 이름을 쓴다(LOD2만 있는 그룹은 현재 타일에 없어 밴드를 나누지 않는다). 원경 링은 밴드0과 같이 뺀다. */
 	if (nullptr == m_Model)
 		return;
 	const std::set<string> lodGroups(groups.begin(), groups.end());
@@ -620,8 +592,6 @@ void WorldMap::Ready_Props()
 		PROP_BATCH batch{ model };
 		batch.modelLevels.assign(model->Get_NumMeshes(), 0b001);
 
-		/* <소품>_LOD: 타일 LOD와 같은 이름 규칙(LOD1_<이름>-LOD1)으로 메시마다 레벨을 정한다. LOD2가 없는 물체의 LOD1은
-		   LOD2 거리에서도 쓰고, LOD3 이상은 쓰지 않는다. LOD가 없는 원본 메시는 모든 레벨에서 원본으로 그린다. */
 		const wstring lodTag = tag + L"_LOD";
 		const int32 lodLevel = GAME_INSTANCE->Get_ContainLevelByModelTag(lodTag);
 		const Shared<Model> lodPrototype = lodLevel != -1 ? GAME_INSTANCE->Get_Model(static_cast<uint32>(lodLevel), lodTag.c_str()) : nullptr;
@@ -669,7 +639,6 @@ void WorldMap::Ready_Props()
 			batch.lodModel = lodModel;
 		}
 
-		// 원작 ObjectParam DistRate0·1(make_props.py가 옮김)에 PROP_LOD_SIZE_SCALE을 곱한 겉보기 크기에서 레벨을 내린다.
 		const auto rates = entry.value("lodRates", vector<Float>{});
 		batch.leaveLod0 = (rates.size() > 0 ? rates[0] : DEFAULT_PROP_LOD_RATE0) * PROP_LOD_SIZE_SCALE;
 		batch.leaveLod1 = (rates.size() > 1 ? rates[1] : DEFAULT_PROP_LOD_RATE1) * PROP_LOD_SIZE_SCALE;
@@ -710,11 +679,6 @@ void WorldMap::Ready_Props()
 
 const Shared<Model>& WorldMap::Select_Model()
 {
-	/* Editor는 정지 상태에서 Update를 돌리지 않으면서 렌더는 계속하므로 판정이 Update가 아닌
-	   렌더 경로에 있다. SkyBox::Follow_Camera가 같은 이유로 여기에 있다.
-	   Render는 View마다 불리고, Editor는 View마다 메인 카메라를 바꿔 끼운다
-	   (EditorManager.cpp:969, :982). 따라서 밴드는 그 View의 카메라로 판정해야 하고,
-	   히스테리시스는 같은 카메라로 이어질 때만 적용한다. */
 	if (!m_LodResolved)
 	{
 		m_LodResolved = true;
@@ -728,8 +692,6 @@ const Shared<Model>& WorldMap::Select_Model()
 			const int32 levIndex = GAME_INSTANCE->Get_ContainLevelByModelTag(lodTag);
 			if (levIndex != -1)
 			{
-				/* 정적 월드 모델은 인스턴스 상태가 없고 메시·머티리얼은 어차피 프로토타입과
-				   공유되므로 클론하지 않고 프로토타입을 그대로 그린다. */
 				m_LodModel = GAME_INSTANCE->Get_Model(static_cast<uint32>(levIndex), lodTag.c_str());
 				if (m_LodModel && FAILED(m_LodModel->Validate_MaterialBindings(m_Shader)))
 				{
@@ -768,9 +730,6 @@ const Shared<Model>& WorldMap::Select_Model()
 	}
 
 	const auto camera = GAME_INSTANCE->Get_MainCamera();
-	/* 원본 모델 상자는 타일 밖 물체까지 품는다. G11319의 g11420_dummybuild는 214 떨어진
-	   이웃 타일 위에, G11121의 enkei 판은 수천 밖에 있어 카메라가 이웃 타일로 가도 상자 안에
-	   남아 LOD0에 머문다. 바꿔 그릴 대상인 LOD 모델의 상자로 잰다. */
 	if (camera && camera->Get_Transform())
 	{
 		BoundingBox tileWorld{};
@@ -780,9 +739,6 @@ const Shared<Model>& WorldMap::Select_Model()
 		const Vector3 extents{ tileWorld.Extents };
 		const Float radius = extents.Length();
 
-		/* 중심까지가 아니라 AABB에서 가장 가까운 점까지를 잰다. 타일이 200~600으로 커서
-		   중심 거리로 재면 바로 옆에 서 있어도 멀다고 판정된다. 상자 안에 있으면 0이 되어
-		   항상 LOD0이고, 멀어지면 중심 거리에서 반경을 뺀 값에 수렴한다. */
 		const Vector3 cameraPosition = camera->Get_Transform()->Get_Position();
 		const Vector3 boxMin = center - extents;
 		const Vector3 boxMax = center + extents;
@@ -797,8 +753,6 @@ const Shared<Model>& WorldMap::Select_Model()
 
 		if (camera.get() != m_LodBandCamera)
 		{
-			/* 다른 View다. 이전 밴드를 이어받으면 한 번에 한 단계씩만 움직이는 탓에
-			   다른 카메라가 밀어놓은 밴드에서 못 빠져나온다. 이 카메라 기준으로 새로 판정한다. */
 			m_LodBand = Band_From_Size(size);
 			m_LodBandCamera = camera.get();
 		}
@@ -847,7 +801,6 @@ void WorldMap::Submit_RenderGroup()
 
 HRESULT WorldMap::Ready_Components()
 {
-	// 타일 프리셋(ProjectSetting/Material/CityOfRuin*.json)의 shaderTag와 같은 맵 셰이더다. 본체와 _LOD가 함께 쓴다.
 	Shader::SHADER_DESC shaderDesc{ MapShaderTag,  VTXMESH::Elements, VTXMESH::numElements };
 	m_Shader = Add_Component<Shader>(ETOI(LEVEL::STATIC), &shaderDesc);
 	if (nullptr == m_Shader)

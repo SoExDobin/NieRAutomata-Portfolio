@@ -156,7 +156,6 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam,
   case WM_KEYDOWN:
       break;
   case WM_SYSKEYDOWN:
-      // F10 is the volumetric light toggle (read through DirectInput); without this Windows enters menu mode.
       if (wParam == VK_F10)
           return 0;
       return DefWindowProc(hWnd, message, wParam, lParam);

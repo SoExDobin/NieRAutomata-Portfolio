@@ -41,9 +41,7 @@ protected:
 private:
 	unordered_set<uint32> m_EnterAnim;
 
-	// The left button has been let go since the hold attack started; until then its press is the hold's, not a new click.
 	Bool m_HoldReleased{ true };
-	// pl0000_0660 (331 frames) cuts its last hit at frame 60 and settles its feet by 176; the rest is a still pose.
 	const Float n_HoldEnd = { 180.f / 331.f };
 
 	Bool m_IsHeavyCharge{};
@@ -72,7 +70,6 @@ private:
 	};
 
 protected:
-	// The right-click combo, body clip and great sword clip per hit. 2B's three heavy hits; A2 replaces them.
 	vector<uint32> m_HeavyBody{
 		ETOI(Pl0000::PL0000_STATE::HEAVY_GROUND1),
 		ETOI(Pl0000::PL0000_STATE::HEAVY_GROUND2),

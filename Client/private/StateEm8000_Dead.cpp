@@ -17,7 +17,6 @@ Bool StateEm8000_Dead::StateEnterInvoke()
 	m_Body.lock()->End_Attacks();
 	m_Body.lock()->Power_Down();
 	Hold_Still();
-	// The ball unfolds back onto its legs (0541) as it breaks up, then collapses like the walker (0190).
 	m_Unfolding = m_Owner.lock()->Is_BallForm();
 	if (m_Unfolding)
 	{
@@ -36,7 +35,6 @@ void StateEm8000_Dead::Update(Float timeDelta)
 
 	const Shared<Em8000Body> body = m_Body.lock();
 	m_Elapsed += timeDelta;
-	// The blasts already go off while it unfolds; the chain up to the big blast runs from the collapse.
 	if (m_Unfolding && Is_Finished(ANIM::BALL_OUT))
 	{
 		m_Unfolding = false;

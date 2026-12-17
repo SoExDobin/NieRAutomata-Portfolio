@@ -39,8 +39,6 @@ public:
 	void Update_Pipeline();
 
 public:
-	// 현재 View의 월드 공간 시야 볼륨과 겹치는지 본다. Update_Pipeline이 View마다 다시 만든다.
-	// 원근 투영은 프러스텀, 직교 투영(그림자 캐스케이드)은 회전 박스로 판정한다.
 	Bool Is_Visible(const BoundingBox& worldBounds) const;
 
 private:

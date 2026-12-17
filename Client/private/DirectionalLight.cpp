@@ -27,7 +27,6 @@ HRESULT DirectionalLight::Initialize(void* arg)
 		return E_FAIL;
 	}
 
-	/* Aim down and across by default; a loaded scene overwrites this with the saved rotation. */
 	m_Transform->Set_Rotation(Vector3{ 50.f, -30.f, 0.f });
 
 	LIGHT_DESC desc{};
@@ -74,7 +73,6 @@ void DirectionalLight::Set_AreaLight(const Color& color, const Color& ambient, F
 	m_AreaFogOpacity = fogOpacity;
 }
 
-/* Play only: eases into or out of the area light over half a second, so walking in is not a cut. */
 void DirectionalLight::Update(Float timeDelta)
 {
 	constexpr Float blendSeconds = 0.5f;
@@ -82,8 +80,6 @@ void DirectionalLight::Update(Float timeDelta)
 	m_AreaWeight = m_AreaCount > 0 ? (std::min)(m_AreaWeight + step, 1.f) : (std::max)(m_AreaWeight - step, 0.f);
 }
 
-/* Draws nothing; runs every frame in both edit and play, so the light follows Transform and
-   Inspector edits without depending on the gameplay update loop. */
 void DirectionalLight::Submit_RenderGroup()
 {
 	if (!m_Light)
