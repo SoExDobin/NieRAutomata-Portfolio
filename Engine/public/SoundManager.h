@@ -32,8 +32,6 @@ public:
 	Bool Is_ChannelPlaying(SOUNDCHANNEL id) const;
 	Float Get_ChannelLevel(SOUNDCHANNEL id) const;
 	HRESULT StopChannel(SOUNDCHANNEL id);
-	// position에서 나는 소리: nearDistance까지는 volume 그대로, 멀어질수록 줄어 farDistance에서 들리지 않는다.
-	// loop면 계속 나며 돌려준 핸들(0 = 실패)로 Stop_Loop3D한다. 한 번 나는 소리는 0을 돌려준다.
 	uint32 Play_3D(const wstring& soundKey, Float volume, const Vector3& position, Float nearDistance, Float farDistance, Bool loop);
 	void Stop_Loop3D(uint32 handle);
 	// 반복 소리를 position으로 옮긴다. 움직이는 소유자가 매 프레임 불러 소리가 따라오게 한다.
@@ -53,8 +51,6 @@ public:
 							  uint32 loopEndMs,
 							  Bool playIntro,
 							  Float fadeInSeconds = 0.f);
-	// 채널 소리를 지금 크기에서 gain(볼륨에 곱하는 배율, 0~1)까지 seconds 동안 바꾼다. stop이면 다 줄어든 뒤 멈춘다.
-	// 멈추지 않고 0으로 줄이면 들리지 않은 채 계속 흘러, 다시 올리면 그동안 흐른 자리부터 들린다.
 	void Fade_Channel(SOUNDCHANNEL id, Float gain, Float seconds, Bool stop);
 
 public:

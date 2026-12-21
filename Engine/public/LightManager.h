@@ -18,6 +18,7 @@ public:
 	const LIGHT_DESC* Get_LightDesc(uint32 index) const;
 	/* First active light of the type, or nullptr; the same lights Render_Lights draws. */
 	const LIGHT_DESC* Find_ActiveLight(LIGHT type) const;
+	uint32 Collect_Beams(const LIGHT_DESC** lights, uint32 capacity) const;
 	/* Lights are owned by the scene object that placed them; it adds and removes its own. */
 	HRESULT Add_Light(const Shared<Light>& light);
 	HRESULT Remove_Light(const Shared<Light>& light);

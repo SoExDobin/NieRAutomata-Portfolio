@@ -36,8 +36,6 @@ void StateEm8000_Idle::Choose_Next()
 		return;
 	}
 
-	// The first round shows every attack once wherever the player stands (MOVE is not one): the laser opens, the rest
-	// follow in PATTERN order; then they are picked by range and bearing.
 	PATTERN chosen = PATTERN::LASER;
 	if (m_Visits >= ETOI(PATTERN::MOVE))
 		chosen = Pick_Weighted();
@@ -68,10 +66,6 @@ StateEm8000_Idle::PATTERN StateEm8000_Idle::Pick_Weighted() const
 	const Bool front = angle <= FrontAngle;
 
 
-	// Each pattern's weight where it can reach (em8000EmInfo, metres): the blades at 0-13 in front, the jumping scissors
-	// at 13-24 in front, the jump press up to 18, the stomps up to 22, the tail sweep up to 22 in front, the tail slam at
-	// 13-22 in front, the tail stab up to 18 in front or behind (likelier behind, where nothing else reaches), the laser from 18 out, the shotgun up to 40
-	// and the spinning fire at 20-40. A step comes in when the player is too close or too far, and now and then anyway.
 	array<Float, ETOI(PATTERN::END)> weights{};
 	const auto set = [&weights](PATTERN pattern, Float weight) { weights[ETOI(pattern)] = weight; };
 	if (front && distance <= 13.f)
@@ -85,7 +79,6 @@ StateEm8000_Idle::PATTERN StateEm8000_Idle::Pick_Weighted() const
 		set(PATTERN::JUMP_PRESS, 2.f);
 	if (distance <= 22.f)
 		set(PATTERN::STOMP, 2.f);
-	// The tail attacks' DIR/ROT: 0520, 0530 and the front stab within 60 degrees ahead, the rear stab within 60 behind.
 	if (angle <= 60.f && distance <= 22.f)
 		set(PATTERN::TAIL_SWEEP, 2.f);
 	if (angle <= 60.f && distance >= 13.f && distance <= 22.f)

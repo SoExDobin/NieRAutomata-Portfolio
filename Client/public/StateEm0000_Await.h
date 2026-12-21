@@ -3,7 +3,6 @@
 
 NS_BEGIN(Client)
 
-// A short breather after an attack or a hit, facing the player; then it strikes again or runs back in.
 class CLIENT_DLL StateEm0000_Await final : public StateEm0000
 {
 public:

@@ -24,9 +24,6 @@ public:
 	explicit Pl0000Input(const Pl0000Input &rhs);
 	virtual ~Pl0000Input() override = default;
 
-	// ===================================================================
-	// 키보드 단일 키 상태 판별
-	// ===================================================================
 public:
 	Bool Is_None(uByte keyID) const { return m_KeyInfos[keyID].state == KEY_STATE::NONE; }
 	Bool Is_KeyDown(uByte keyID) const { return m_KeyInfos[keyID].state == KEY_STATE::DOWN; }
@@ -51,9 +48,6 @@ public:
 	Float Get_PrevHoldTimer(uByte keyID) const { return m_KeyInfos[keyID].prevHoldTimer; }
 
 
-	// ===================================================================
-	// WASD 통합 제어 (Bool 반환 / vector 반환)
-	// ===================================================================
 public:
 	Bool Is_WASD_None() const;
 	Bool Is_WASD_UP() const;
@@ -86,9 +80,6 @@ public:
 	Bool Is_SD_Hold(Float holdThreshold) const;
 	Bool Is_SD_DoubleClickedHold(Float holdThreshold) const;
 
-	// ===================================================================
-	// 마우스 버튼 상태 판별
-	// ===================================================================
 public:
 	Bool Is_MouseDown(Engine::DIMB buttonID) const { return m_MouseInfos[ETOI(buttonID)].state == KEY_STATE::DOWN; }
 	Bool Is_MouseUp(Engine::DIMB buttonID) const { return m_MouseInfos[ETOI(buttonID)].state == KEY_STATE::UP; }
@@ -100,12 +91,6 @@ public:
 	}
 
 	// ===================================================================
-	// 마우스 클릭 콤보 큐 (NieR 공격 시퀀스용)
-	// ===================================================================
-	//  좌클릭 1번       : {LB}
-	//  좌좌좌좌좌좌좌    : {LB, LB, LB, LB, LB, LB, LB}
-	
-	// ===================================================================
 public:
 	const vector<Engine::DIMB> &Get_MouseComboQueue() const { return m_MouseComboQueue; }
 	uint32 Get_MouseComboCount() const { return static_cast<uint32>(m_MouseComboQueue.size()); }
@@ -116,33 +101,21 @@ public:
 	Bool Is_MouseComboStartsWith(const vector<Engine::DIMB> &pattern) const;
 	Engine::DIMB Get_MouseComboLast() const;
 
-	// ===================================================================
-	// 마우스 이동
-	// ===================================================================
 public:
 	Long Get_MouseMove(DIMM axisType) const { return m_MouseMovement[ETOI(axisType)]; }
 
-	// ===================================================================
-	// 매 프레임 갱신
-	// ===================================================================
 public:
 	void Update_Pl0000_InputState(Float timeDelta);
 
 private:
 	void Update_Pl0000_KeyState(Byte rawState, INPUT_INFO &outInfo, Float timeDelta);
 
-	// ===================================================================
-	// 컴포넌트 라이프사이클
-	// ===================================================================
 public:
 	HRESULT Initialize_Prototype() override;
 	HRESULT Initialize(void *arg = nullptr) override;
 	void On_Disable() override;
 	void On_Enable() override;
 
-	// ===================================================================
-	// 멤버 변수
-	// ===================================================================
 private:
 	INPUT_INFO m_KeyInfos[KEY_MAX];
 	INPUT_INFO m_MouseInfos[ETOI(DIMB::END)];

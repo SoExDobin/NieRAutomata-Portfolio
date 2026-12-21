@@ -153,7 +153,7 @@
     </Link>
   </ItemDefinitionGroup>
   <!-- Client's post-build copies Client.dll and the shaders here. Engine.dll and fmod.dll come from this step, so a
-       cleaned Launcher\bin is refilled even when Engine is up to date. vcpkg DLLs: Directory.Build.targets. -->
+       cleaned Launcher\bin is refilled even when Engine is up to date. vcpkg DLLs: Engine's ExportBuildArtifacts.bat. -->
   <ItemDefinitionGroup Condition="'$(Platform)'=='x64'">
     <PostBuildEvent>
       <Command>copy /Y "$(SolutionDir)Engine\bin\$(Configuration)\Engine.dll" "$(OutDir)Engine.dll" || exit /b 1

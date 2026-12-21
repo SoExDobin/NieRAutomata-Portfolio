@@ -35,6 +35,16 @@ private:
 	Bool m_PrevFrameStatsKey{ false };
 	uint32 m_PrevToggleKeys{};	// HotKeys(MainApp.cpp) 항목마다 한 비트, 키를 누르고 있는 동안 켜진다
 
+	Bool m_Shot{ false };
+	Bool m_ShotRenderTargets{ false };
+	Bool m_ShotPlace{ false };
+	Bool m_ShotNoIBL{ false };
+	Float m_ShotTime{};
+	Float m_ShotSeconds{};
+	Vector3 m_ShotPosition{};
+	Vector3 m_ShotOrbit{};
+	std::optional<Float> m_ShotFace;
+
 public:
 	// Alt+Enter(WndProc): 테두리 없는 전체 화면 ↔ 창 모드. Release는 전체 화면, Debug는 창으로 시작한다.
 	static void Set_Fullscreen(Bool fullscreen);

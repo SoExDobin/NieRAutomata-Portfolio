@@ -14,11 +14,6 @@ NS_BEGIN(Client)
 
 class Entity;
 
-/* The player's HP in the top-left corner (the monster bar is HpBarWorldUI), as the reference draws it
-   (1080p capture): a small square over each end, the HP fill over a dark backing, a faint line and
-   a bright one under it ending in a ring on the left and a dot on the right, and "Lv : n" below. Its UI rect is the
-   fill, put on the reference's spot when the pieces are built; the pieces are UIImage / TextUI children made on the
-   first Late_Update, so they only exist while the game runs and the scene documents keep the bar childless. */
 class CLIENT_DLL Pl0000HpBar final : public UIObject
 {
 public:

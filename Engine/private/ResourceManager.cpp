@@ -21,7 +21,152 @@ HRESULT ResourceManager::Initialize_Prototype(uint32 levCount)
     m_SRVs.resize(m_LevelCount);
     m_Models.resize(m_LevelCount);
 
+    if (FAILED(Create_NoiseTextures()))
+    {
+        LOG_ERROR(L"Failed to Initialize ResourceManager: engine noise textures");
+        return E_FAIL;
+    }
+
 	return EngineManager::Initialize_Prototype();
+}
+
+namespace
+{
+    // CPU copies of Node_PCG / Node_PCG2D / Node_UintToUnit in EngineShaderNoise.hlsli.
+    uint32 Noise_PCG(uint32 v)
+    {
+        const uint32 state = v * 747796405u + 2891336453u;
+        const uint32 word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+        return (word >> 22u) ^ word;
+    }
+
+    uint32 Noise_PCG2D(uint32 x, uint32 y)
+    {
+        x = x * 1664525u + 1013904223u;
+        y = y * 1664525u + 1013904223u;
+        x += y * 1664525u;
+        y += x * 1664525u;
+        x ^= x >> 16u;
+        y ^= y >> 16u;
+        x += y * 1664525u;
+        y += x * 1664525u;
+        return x ^ (x >> 16u);
+    }
+
+    Float Noise_Unit(uint32 v) { return static_cast<Float>(v >> 8u) * (1.f / 16777216.f); }
+
+    Float Noise_Cell(int32 x, int32 y, int32 z, int32 period, uint32 seed)
+    {
+        const auto wrap = [period](int32 v) { return static_cast<uint32>(((v % period) + period) % period); };
+        return Noise_Unit(Noise_PCG(Noise_PCG2D(wrap(x), wrap(y)) + Noise_PCG(wrap(z) + seed)));
+    }
+
+    Float Noise_Fade(Float t) { return t * t * (3.f - 2.f * t); }
+
+    // Value noise that tiles every period cells; p is in cells. pz = 0 gives the 2D noise.
+    Float Noise_Value(Float px, Float py, Float pz, int32 period, uint32 seed)
+    {
+        const Float fx = floorf(px), fy = floorf(py), fz = floorf(pz);
+        const int32 x = static_cast<int32>(fx), y = static_cast<int32>(fy), z = static_cast<int32>(fz);
+        const Float tx = Noise_Fade(px - fx), ty = Noise_Fade(py - fy), tz = Noise_Fade(pz - fz);
+        const auto mix = [](Float a, Float b, Float t) { return a + (b - a) * t; };
+        const auto plane = [&](int32 cz)
+        {
+            return mix(mix(Noise_Cell(x, y, cz, period, seed), Noise_Cell(x + 1, y, cz, period, seed), tx),
+                       mix(Noise_Cell(x, y + 1, cz, period, seed), Noise_Cell(x + 1, y + 1, cz, period, seed), tx), ty);
+        };
+        return 0.f == tz ? plane(z) : mix(plane(z), plane(z + 1), tz);
+    }
+
+    Float Noise_FBM(Float u, Float v, Float w, int32 basePeriod, uint32 octaves, uint32 seed)
+    {
+        Float sum = 0.f, amplitude = 1.f, total = 0.f;
+        for (uint32 i = 0; i < octaves; ++i)
+        {
+            const int32 period = basePeriod << i;
+            sum += amplitude * Noise_Value(u * period, v * period, w * period, period, seed + i);
+            total += amplitude;
+            amplitude *= 0.5f;
+        }
+        return sum / total;
+    }
+
+    Float Noise_Worley(Float u, Float v, int32 period, uint32 seed)
+    {
+        const Float px = u * period, py = v * period;
+        const int32 x = static_cast<int32>(floorf(px)), y = static_cast<int32>(floorf(py));
+        Float best = 2.f;
+        for (int32 j = -1; j <= 1; ++j)
+            for (int32 i = -1; i <= 1; ++i)
+            {
+                const Float dx = static_cast<Float>(x + i) + Noise_Cell(x + i, y + j, 0, period, seed) - px;
+                const Float dy = static_cast<Float>(y + j) + Noise_Cell(x + i, y + j, 0, period, seed + 1u) - py;
+                best = std::min(best, sqrtf(dx * dx + dy * dy));
+            }
+        return std::min(best, 1.f);
+    }
+
+    uint8 Noise_Byte(Float v) { return static_cast<uint8>(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); }
+}
+
+HRESULT ResourceManager::Create_NoiseTextures()
+{
+    constexpr uint32 Size2D = 256;
+    vector<uint8> texels(Size2D * Size2D * 4);
+    for (uint32 y = 0; y < Size2D; ++y)
+        for (uint32 x = 0; x < Size2D; ++x)
+        {
+            const Float u = (x + 0.5f) / Size2D, v = (y + 0.5f) / Size2D;
+            uint8* texel = &texels[(y * Size2D + x) * 4];
+            texel[0] = Noise_Byte(Noise_Value(u * 16.f, v * 16.f, 0.f, 16, 0x100u));
+            texel[1] = Noise_Byte(Noise_FBM(u, v, 0.f, 8, 5, 0x200u));
+            texel[2] = Noise_Byte(Noise_Worley(u, v, 8, 0x300u));
+            texel[3] = Noise_Byte(Noise_Unit(Noise_PCG(Noise_PCG2D(x, y) + 0x400u)));
+        }
+
+    D3D11_TEXTURE2D_DESC desc2D{};
+    desc2D.Width = desc2D.Height = Size2D;
+    desc2D.MipLevels = desc2D.ArraySize = 1;
+    desc2D.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc2D.SampleDesc.Count = 1;
+    desc2D.Usage = D3D11_USAGE_IMMUTABLE;
+    desc2D.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    const D3D11_SUBRESOURCE_DATA data2D{ texels.data(), Size2D * 4, 0 };
+    ComPtr<ID3D11Texture2D> texture2D;
+    if (FAILED(m_Device->CreateTexture2D(&desc2D, &data2D, texture2D.GetAddressOf())) ||
+        FAILED(m_Device->CreateShaderResourceView(texture2D.Get(), nullptr, m_NoiseTexture2D.GetAddressOf())))
+        return E_FAIL;
+
+    constexpr uint32 Size3D = 64;
+    vector<uint8> voxels(Size3D * Size3D * Size3D);
+    for (uint32 z = 0; z < Size3D; ++z)
+        for (uint32 y = 0; y < Size3D; ++y)
+            for (uint32 x = 0; x < Size3D; ++x)
+                voxels[(z * Size3D + y) * Size3D + x] = Noise_Byte(
+                    Noise_FBM((x + 0.5f) / Size3D, (y + 0.5f) / Size3D, (z + 0.5f) / Size3D, 4, 4, 0x500u));
+
+    D3D11_TEXTURE3D_DESC desc3D{};
+    desc3D.Width = desc3D.Height = desc3D.Depth = Size3D;
+    desc3D.MipLevels = 1;
+    desc3D.Format = DXGI_FORMAT_R8_UNORM;
+    desc3D.Usage = D3D11_USAGE_IMMUTABLE;
+    desc3D.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    const D3D11_SUBRESOURCE_DATA data3D{ voxels.data(), Size3D, Size3D * Size3D };
+    ComPtr<ID3D11Texture3D> texture3D;
+    if (FAILED(m_Device->CreateTexture3D(&desc3D, &data3D, texture3D.GetAddressOf())) ||
+        FAILED(m_Device->CreateShaderResourceView(texture3D.Get(), nullptr, m_NoiseTexture3D.GetAddressOf())))
+        return E_FAIL;
+
+    return S_OK;
+}
+
+HRESULT ResourceManager::Bind_NoiseTextures(const Shared<Shader>& shader) const
+{
+    if (shader->Has_SRV(NoiseMap2D) && FAILED(shader->Bind_SRV(NoiseMap2D, m_NoiseTexture2D)))
+        return E_FAIL;
+    if (shader->Has_SRV(NoiseMap3D) && FAILED(shader->Bind_SRV(NoiseMap3D, m_NoiseTexture3D)))
+        return E_FAIL;
+    return S_OK;
 }
 
 void ResourceManager::On_Destroy()
@@ -48,7 +193,6 @@ void ResourceManager::On_Destroy()
 
 HRESULT ResourceManager::Load_Texture(uint32 levIndex, const tChar* texturePath, uint32 numSRVs, const wstring& descriptionTag, Bool allowMissing)
 {
-    // Textures load on JobManager workers in parallel: files are read outside m_ResourceMutex, only the maps are locked.
     if (levIndex >= m_LevelCount || !texturePath || !*texturePath || !numSRVs)
         return E_INVALIDARG;
 
@@ -197,6 +341,12 @@ HRESULT ResourceManager::Load_Shader(uint32 levIndex, const tChar* shaderPath, c
         LOG_ERROR(L"Failed to Create Shader Resource. Path : {}", shaderPath);
         return E_FAIL;
     }
+    // Clones share the Effect, so binding the prototype once serves every clone.
+    if (FAILED(Bind_NoiseTextures(shader)))
+    {
+        LOG_ERROR(L"Failed to bind engine noise textures. Path : {}", shaderPath);
+        return E_FAIL;
+    }
 
     {
         std::lock_guard<std::recursive_mutex> lock(m_ResourceMutex);
@@ -212,9 +362,6 @@ HRESULT ResourceManager::Load_Shader(uint32 levIndex, const tChar* shaderPath, c
 
 HRESULT ResourceManager::Load_Shader(uint32 levIndex, const tChar* shaderPath)
 {
-    // "Shader_<VtxLayout>[_<Variant>].hlsl": the layout token picks the input layout, and a suffix after
-    // it registers another shader of that layout as "<layout tag><suffix>"
-    // (Shader_VtxAnimMesh_Weapon.hlsl -> VTX_Animation_Mesh_Weapon). Longer tokens come first.
     struct SHADER_LAYOUT
     {
         const tChar* token;
@@ -288,18 +435,14 @@ HRESULT ResourceManager::Load_Model(uint32 levIndex, const tChar* modelPath, con
 
     // Models load on JobManager workers in parallel; only registration takes the lock.
     std::lock_guard<std::recursive_mutex> lock(m_ResourceMutex);
-    // A tag shared by two stages (wp0070, CityOfRuinManHole) belongs to the level loaded last: the next level
-    // loads before the previous one is cleared, and that clear must not drop the new level's entry.
     if (levIndex == 0)
         m_StaticModelContainLev.emplace(descriptionTag, levIndex);
     else
         m_ModelContainLev.insert_or_assign(descriptionTag, levIndex);
 
     m_Models[levIndex].emplace(descriptionTag, model);
-    // Looks the tag up in the maps above, so it runs after registration and under the same lock.
     model->Set_ModelTag(descriptionTag);
 
-    // The replaced tag is only another key for the same prototype; it follows the shared-tag rule above.
     if (!replacedTag.empty())
     {
         if (levIndex == 0)
@@ -350,10 +493,6 @@ int32 ResourceManager::Get_ContainLevelByModelTag(const wstring& tag)
         {
             return m_StaticModelContainLev[tag];
         }
-        /* -1은 이 질의의 정상적인 반환값이다. WorldCollider와 WorldMap은 <태그>_COL / <태그>_LOD가
-           있는지 알아보려고 여기를 부르고, 없는 것이 정상인 자산도 있다. 실패로 취급하는 호출자는
-           (Model.cpp:351, :1395, PhysicsManager.cpp:123) 각자 LOG_ERROR를 남기므로 심각도는
-           호출자가 정한다. 여기서는 사실만 적는다. */
         LOG_INFO(L"Model {} is not in such level", tag);
         return -1;
     }
@@ -379,8 +518,6 @@ vector<Shared<Model>> ResourceManager::Get_Models(uint32 levIndex)
 }
 
 HRESULT ResourceManager::Clear_AllResources() {
-    // 레벨 0 (Static)에 로드된 엔진 기본 리소스 및 모델들은 보존합니다.
-    // 레벨 1 이상의 게임 레벨 리소스들만 삭제하여 메모리 효율과 안정성을 확보합니다.
     for (uint32 i = 1; i < m_LevelCount; ++i) {
         m_Shaders[i].clear();
         m_TextureDescTags[i].clear();
@@ -400,7 +537,6 @@ HRESULT ResourceManager::Clear_Resource(uint32 levIndex)
         return E_FAIL;
 
     {
-        // The next level's Loader is already registering models on JobManager workers while this runs.
         std::lock_guard<std::recursive_mutex> lock(m_ResourceMutex);
         m_Shaders[levIndex].clear();
         m_TextureDescTags[levIndex].clear();

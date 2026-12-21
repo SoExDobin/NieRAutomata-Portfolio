@@ -40,7 +40,6 @@ void StateEm3000_Range::Update(Float timeDelta)
 
 	if (Is_Finished(clips.start))
 	{
-		// A one-clip pattern (RING) attacks from its clip's notifies and is over when the clip ends.
 		if (clips.start == clips.loop)
 		{
 			Change_State(STATE::IDLE);
@@ -94,7 +93,6 @@ StateEm3000_Range::CLIPS StateEm3000_Range::Get_Clips(PATTERN pattern) const
 void StateEm3000_Range::Begin_Attack() const
 {
 	const Shared<Em3000Body> body = m_Body.lock();
-	// Danmak 1 opens fire with a shout (danmak 2 already charges with vo_h_charge, danmak 3 shouts on its first volley).
 	const CLIPS clips = Get_Clips(m_Pattern);
 	if (clips.loop == ANIM::DANMAK_LOOP_1)
 		body->Play_Voice(L"em3000_vo_m_atk");

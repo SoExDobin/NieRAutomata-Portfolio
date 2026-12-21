@@ -3,10 +3,6 @@
 
 NS_BEGIN(Engine)
 
-/* 오브젝트가 가진 소리 나는 자리. 소리는 소유 오브젝트 위치에서 나고, 카메라가 NearDistance 안이면 Volume 그대로,
-   멀어질수록 줄어 FarDistance에서 들리지 않는다.
-   - SoundTag: 비어 있지 않으면 씬을 불러온 뒤(Post_Load) 그 자리에서 계속 반복한다(환경음).
-   - Play: 그 순간 오브젝트 위치에서 한 번 낸다(발소리·공격음). */
 class ENGINE_DLL SoundEmitter final : public Component
 {
 public:

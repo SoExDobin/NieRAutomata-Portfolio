@@ -11,8 +11,6 @@ NS_BEGIN(Client)
 
 class LaserEffect;
 
-// Pod program R010: one beam from the pod. It pierces every monster on its path (one hit each)
-// and stops at world collision, where LaserEffect plays the impact.
 class CLIENT_DLL PodLaser final : public GameObject
 {
 public:

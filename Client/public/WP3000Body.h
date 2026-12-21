@@ -22,7 +22,6 @@ public:
 		SHOOT_START		= 10,
 		SHOOT_LOOP		= 11,
 		SHOOT_END		= 12,
-		// 0040 splits the body into two halves, 0041 holds it open while the beam fires once, 0042 closes it.
 		LASER_START		= 19,
 		LASER_LOOP		= 20,
 		LASER_END		= 21,
@@ -51,18 +50,14 @@ public:
 public:
 	void Set_Pl0000Body(const Shared<Pl0000Body>& body);
 	void Set_FireFlash(const Shared<FireFlashEffect>& flash);
-	// While gliding the pod plays the clip paired with the player's and hangs above the player's hand instead of shooting.
 	void Begin_Glide();
 	void End_Glide();
-	// The laser state opens the pod's head and closes it again; the beam may fire only while the head is open.
 	void Begin_Laser();
 	void End_Laser();
 	Bool Is_LaserReady() const { return m_PodState == POD_STATE::LASER_LOOP; }
 	// Bullets and the laser leave from here, in front of the muzzle sigil.
 	const Vector3& Get_MuzzlePosition() const { return m_MuzzlePosition; }
-	// The antenna on the pod's top (wp3000 bone5); the communication window's light comes out of it.
 	const Vector3& Get_AntennaPosition() const { return m_AntennaPosition; }
-	// From the muzzle to the target the owner locked with G, otherwise the bullets' line (the camera's look, raised a little).
 	Vector3 Get_AimDirection() const;
 
 private:
@@ -71,7 +66,6 @@ private:
 
 private:
 	void Pod_Fire(Float timeDelta);
-	// The pod's own lamp: a point light just below it, brighter the darker the active sun and ambient (the manhole).
 	void Update_Lamp();
 
 private:
@@ -88,10 +82,8 @@ private:
 	Float m_FollowSpeed = 5.0f;      // 플레이어를 따라가는 보간 속도
 	Vector3 m_TargetOffset = Vector3(0.8f, 1.5f, 0.f); // 옵셋 (우측, 위, 뒤)
 	POD_STATE m_PodState = POD_STATE::IDLE;
-	// The player's hand that holds the pod while gliding, and how far above it the pod root sits.
 	int32 m_GripBoneIndex = -1;
 	Float m_GripHeight = 0.f;
-	// 0 at the shoulder spot, 1 on the hand; moves over m_GripBlendTime so grabbing and letting go travel instead of snapping.
 	Float m_GripBlend = 0.f;
 	Float m_GripBlendTime = 0.3f;
 

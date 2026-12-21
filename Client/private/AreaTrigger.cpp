@@ -25,8 +25,6 @@ AreaTrigger::AreaTrigger(const AreaTrigger& rhs)
 HRESULT AreaTrigger::Initialize_Prototype()
 {
 	m_LayerMask.Set_Layer(L"Default");
-	/* Only the player's movement collider counts (Is_Player). With the global Default mask a room-sized box touched every
-	   bullet inside, filled the overlap buffer (64) and could drop the player from it, turning the area light off. */
 	m_LayerMask.Set_UseCustomMask(true);
 	m_LayerMask.Set_Mask({ L"PlayerPhysical" });
 	return GameObject::Initialize_Prototype();
@@ -40,7 +38,6 @@ HRESULT AreaTrigger::Initialize(void* arg)
 		return E_FAIL;
 	}
 
-	/* A new trigger starts as a 2 m cube; the scene saves the authored Offset/Extents on the collider. */
 	OBBCollider::OBB_COLLIDER_DESC boxDesc{};
 	boxDesc.extents = Vector3{ 1.f, 1.f, 1.f };
 	m_Box = Add_Component<OBBCollider>(ETOI(LEVEL::STATIC), &boxDesc);
@@ -55,8 +52,6 @@ HRESULT AreaTrigger::Initialize(void* arg)
 		LOG_ERROR(L"Failed to attach SoundEmitter to AreaTrigger {}", m_ObjectName);
 		return E_FAIL;
 	}
-	/* The floor mark of a NextLevel trigger. The scene sets NextLevel after this, so every trigger readies it: one point,
-	   sized, laid down and placed by the world matrix. */
 	Shader::SHADER_DESC shaderDesc{ VTXPARTICLE_POINT_DESC::Tag, VTXPARTICLE_POINT_DESC::Elements, VTXPARTICLE_POINT_DESC::numElements };
 	m_Shader = Add_Component<Shader>(ETOI(LEVEL::STATIC), &shaderDesc);
 	VIBuffer_Particle_Point::VIBUFFER_INSTANCE_POINT_DESC instanceDesc{};
@@ -98,8 +93,6 @@ void AreaTrigger::Submit_RenderGroup()
 		GAME_INSTANCE->Add_RenderGroup(RENDERGROUP::EMISSIVE, shared_from_this());
 }
 
-// The frame's line runs along the box's footprint, on the floor straight under its centre (the box's bottom where no
-// floor is hit within PortalFloorProbe).
 HRESULT AreaTrigger::Render()
 {
 	const BoundingOrientedBox& box = m_Box->Get_Bounding();
@@ -130,7 +123,6 @@ HRESULT AreaTrigger::Render()
 	return m_PortalBuffer->Render();
 }
 
-/* The player's movement collider is on Pl0000 (PlayerPhysical); its Body (Player) would report the same entry twice. */
 Bool AreaTrigger::Is_Player(const Shared<Collider>& targetCollider) const
 {
 	const Shared<GameObject> target = targetCollider ? targetCollider->Get_Owner() : nullptr;
@@ -182,7 +174,6 @@ void AreaTrigger::OnCollisionEnter(const Shared<Collider>& ownCollider, const Sh
 		if (const auto client = ClientApp::GetInstance())
 			client->Play_CameraEvent(static_cast<CAMERA_EVENT>(m_CameraEvent));
 
-	// UIManager plays each cue once per level visit, so re-entering the box does not repeat it.
 	if (m_Communication >= 0)
 	{
 		if (m_Communication >= ETOI(COMMUNICATION_CUE::END))
@@ -201,13 +192,11 @@ void AreaTrigger::OnCollisionEnter(const Shared<Collider>& ownCollider, const Sh
 	m_LevelPending = true;
 }
 
-// The fade starts once the call this trigger queued (or one still playing) has ended; the level change cancels any.
 void AreaTrigger::Request_NextLevel()
 {
 	if (const auto client = ClientApp::GetInstance(); client && client->Get_UIManager()->Is_CommunicationPlaying())
 		return;
 	m_LevelPending = false;
-	// Loading builds a LevelGamePlay for every gameplay level index, so the index is the type check.
 	const uint32 levelIndex = GAME_INSTANCE->Get_CurrentLevelIndex();
 	const auto level = levelIndex == ETOI(LEVEL::GAMEPLAY) || levelIndex == ETOI(LEVEL::AMUSEMENT_PARK)
 		? static_pointer_cast<LevelGamePlay>(GAME_INSTANCE->Get_CurrentLevel()) : nullptr;

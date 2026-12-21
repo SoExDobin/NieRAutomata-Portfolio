@@ -38,7 +38,6 @@ void StateEm0010_Await::Update(Float timeDelta)
 		return;
 	}
 
-	// Root motion of the side-step clips moves sideways in local space while the body keeps facing the target.
 	Em0010Movement::EM0010_MOVEMENT_DATA moveData{};
 	moveData.isMove = true;
 	moveData.canRotation = true;
@@ -157,7 +156,6 @@ void StateEm0010_Await::On_StrafeTimeout()
 		return;
 	}
 
-	// Ranged shoots from here; melee runs in and strikes (Chase does not return to AWAIT right after it).
 	if (Is_Ranged())
 		m_States.lock()->Change_State(msState::ATTACK);
 	else

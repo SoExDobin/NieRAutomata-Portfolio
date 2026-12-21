@@ -4,8 +4,6 @@
 
 NS_BEGIN(Engine)
 
-// A line of text placed like UIImage on the 1920x1080 canvas: its UI position is the text's anchor point, the line is
-// centred on it vertically and Pivot (0 left, 0.5 centre, 1 right) sets which part of the line sits on it.
 class ENGINE_DLL TextUI : public UIObject
 {
 public:
@@ -14,7 +12,7 @@ public:
 		wstring fontTag;
 		const tChar* text{ nullptr };
 		Color color{ 1.f, 1.f, 1.f, 1.f };
-		Float fontScale{ 1.f };	// on the canvas; the screen scales it with the view's height
+		Float fontScale{ 1.f };
 		Float spacing{ 0.f };	// extra gap after each character, in font pixels
 		Float pivot{ 0.f };
 	} UI_TEXT_DESC;

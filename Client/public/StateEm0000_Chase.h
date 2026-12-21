@@ -3,8 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Runs at the player: strikes once it is within melee reach, and now and then opens the far attack (Em0000's tackle,
-// Emb001's trumpet) from further out (Em0000::Get_AttackReach).
 class CLIENT_DLL StateEm0000_Chase final : public StateEm0000
 {
 public:

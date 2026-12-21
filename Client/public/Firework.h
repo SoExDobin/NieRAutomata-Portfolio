@@ -9,13 +9,6 @@ NS_END
 
 NS_BEGIN(Client)
 
-/* Scene-placed firework display (the amusement park's sky over the castle): bursts go off about every Interval
-   seconds at random points within Area meters of the Transform's position, each Radius meters across give or take.
-   The schedule is a function of the clock (burst k's time, place, style and colour hash from k), and the stars
-   move in the shader (Shader_VtxParticlePoint Firework pass), so nothing is simulated per frame and the display
-   also runs in the Editor. Drawn in the WORLDUI pass after the grade, so the level fog does not swallow the sky
-   bursts; the scene depth still hides them behind buildings. Interval, Radius and Area are reflected.
-   Launch adds a shell fired from the ground (a park machine's gun salute) to the same sky. */
 class CLIENT_DLL Firework final : public GameObject
 {
 public:
@@ -44,15 +37,10 @@ public:
 	Float Get_Area() const { return m_Area; }
 	void Set_Area(Float area) { m_Area = area; }
 
-	// A shell fired from muzzle along way: one spark climbs (the Spray pass) and bursts ShellRise seconds later, a
-	// small chrysanthemum or ball cluster ShellRadius across. Drawn until it dies; nothing else is kept.
 	void Launch(const Vector3& muzzle, const Vector3& way);
-	// Indoors the sky is not heard: an interior AreaTrigger (LightOverride) silences the loop while the player is inside.
-	// The bursts keep drawing.
 	void Set_Muted(Bool muted);
 
 private:
-	// Stars per burst: the chrysanthemum's streaks; a ball cluster draws the first BallStars of them.
 	static constexpr uint32 MaxStars = 160;
 	static constexpr uint32 BallStars = 30;
 	static constexpr Float ShellRise = 0.9f;

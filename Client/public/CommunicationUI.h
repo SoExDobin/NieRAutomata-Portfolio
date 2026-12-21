@@ -37,10 +37,8 @@ private:
         Float x, Float y, Float width, Float height, Float alpha = 1.f);
     Shared<TextUI> Add_Text(const Shared<UIPanel>& parent, const tChar* key,
         Float x, Float y, Float scale, Float pivot);
-    // A subtitle line with its red/cyan copies created first, so the copies draw underneath it.
     Bool Add_SubtitleLine();
     void Layout_Subtitle(Float viewportWidth, Float viewportHeight);
-    // A short signal tear: the panel jumps, one band of it slides, the portrait flickers and the subtitle splits in colour.
     void Start_Glitch(Float duration, Float strength);
     void Update_Glitch(Float timeDelta);
     void Apply_PanelWidth();

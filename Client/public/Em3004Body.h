@@ -26,7 +26,6 @@ public:
 	void Set_Animation(uint32 animIndex, Float blendDuration, Bool isLoop);
 	uint32 Get_CurrentAnimationIndex() const;
 	Bool Is_AnimationFinished() const;
-	// Clip playback speed (1: as authored); 0 holds the pose, as the drop from the ceiling holds the fall's first frame.
 	void Set_AnimationRate(Float rate) { m_AnimationRate = rate; }
 	// Bullets fired since the last Reset_ShotCount (the SHOOT_LOOP notifies fire them).
 	int32 Get_ShotCount() const { return m_ShotCount; }
@@ -34,11 +33,9 @@ public:
 	// The middle of the hanging body, in world space (death blast, rubble aside).
 	Vector3 Get_Center() const;
 	void Off_Colliders() const;
-	// Death burst, as Em0010Body: the pose freezes and the bone-driven parts fly apart and dissolve (Shader_VtxAnimMesh
-	// pass Shatter). Returns the blast centre.
 	Vector3 Begin_Shatter();
 	Float Get_ShatterTime() const { return m_ShatterTime; }
-	static constexpr Float ShatterDuration = 1.5f;	// fly, land and dissolve (Shader_VtxAnimMesh g_ShatterDuration)
+	static constexpr Float ShatterDuration = 1.5f;
 
 public:
 	HRESULT Initialize_Prototype() override;
@@ -56,7 +53,6 @@ public:
 private:
 	// One machine-gun bullet from the head at the target's chest.
 	void Fire_Bullet();
-	// Which of the six stacked puppets this one is (m_Shown); the rest of em3004.model is skipped when drawing.
 	void Pick_Puppet();
 	HRESULT Bind_ShaderResources();
 	HRESULT Ready_Components();
@@ -73,9 +69,8 @@ private:
 	vector<Bool> m_Shown;					// per mesh: this puppet and the rubble it falls with
 	Float m_ShatterTime{ -1.f };			// < 0 while intact
 	Vector3 m_ShatterCenter{};
-	vector<vector<Vector4>> m_PartCenters;	// per mesh, Model::Get_MeshPartCenters (Shader g_PartCenters[256])
+	vector<vector<Vector4>> m_PartCenters;
 
-	// em3004 has no gun bone and its seq names no muzzle; the shots leave from just in front of the head (bone5).
 	static constexpr Float MuzzleReach = 0.3f;
 	static constexpr Float ShotRange = 30.f;
 	static constexpr int32 NumPuppets = 6;		// And_00~05; Gare_00~02 is the rubble (em3100's)

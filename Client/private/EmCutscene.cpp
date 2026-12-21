@@ -9,8 +9,6 @@
 
 namespace
 {
-	// The last cut ends looking toward the stage this far down, so the camera stays above the player's floor and the
-	// whole boss is in view.
 	constexpr Float PlayerCameraPitch = XMConvertToRadians(10.f);
 
 	Float Ease(Float t)
@@ -74,8 +72,6 @@ void EmCutscene::Place_Camera(const SHOT* shots, size_t count, Float time, Float
 	Float fovY = XMConvertToRadians(shot.fovFrom + (shot.fovTo - shot.fovFrom) * t);
 	if (pullBack && index + 1 == count)
 	{
-		// The pull-back ends where ThirdPersonCamera would put itself to look at the stage from behind the player, at
-		// its own field of view, so releasing the camera does not cut.
 		const Shared<GameObject> player = m_Player.lock();
 		const Vector3 pivot = (player ? player->Get_Transform()->Get_Position() : To_Stage(Vector3{ 0.f, 0.f, 20.f })) +
 			Vector3{ 0.f, PlayerCameraHeight, 0.f };

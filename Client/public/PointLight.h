@@ -9,10 +9,6 @@ NS_END
 
 NS_BEGIN(Client)
 
-/* Scene-placed point light (lamp, neon): lights the G-buffer around the Transform's position out to Range.
-   Color above 1 is its brightness. No shadow. Glow above 0 also draws the lamp's bulb at the light: a camera-facing
-   soft halo Glow meters across in the light's hue with a white-hot core (the original lamp heads are lit by such
-   sprites, their meshes are not emissive). Color, Range and Glow are reflected for the Inspector and the scene. */
 class CLIENT_DLL PointLight final : public GameObject
 {
 public:
@@ -49,8 +45,6 @@ private:
 	Color m_Color{ 4.f, 3.2f, 2.2f, 1.f };
 	Float m_Range{ 8.f };
 	Float m_Glow{ 0.f };
-	// Made on the first frame with a Glow and not attached as components, so the many lights without one carry no
-	// draw resources and the scene document keeps only the Transform.
 	Shared<Shader> m_Shader{ nullptr };
 	Shared<VIBuffer_Particle_Point> m_Buffer{ nullptr };
 

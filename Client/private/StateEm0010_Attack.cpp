@@ -122,7 +122,6 @@ void StateEm0010_Attack::Update_Shoot(Float timeDelta)
 
 	if (animIndex == ETOI(em0010Anim::SHOOT_LOOP))
 	{
-		// The loop clip stays current while blending into SHOOT_END, so stop counting once the burst is out.
 		if (m_ShotCount >= n_ShotsPerBurst) return;
 
 		m_ShotTimer += timeDelta;

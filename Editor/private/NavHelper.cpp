@@ -125,9 +125,6 @@ void NavHelper::Render(Bool isResize)
 	ImGui::End();
 }
 
-// ─────────────────────────────────────────────────────────
-// 모델 선택 (Drag & Drop)
-// ─────────────────────────────────────────────────────────
 void NavHelper::Render_ModelSelector()
 {
 	ImGui::Text("Target Model");
@@ -196,9 +193,6 @@ void NavHelper::Render_ModelSelector()
 	ImGui::PopStyleColor(3);
 }
 
-// ─────────────────────────────────────────────────────────
-// 선택한 GameObject의 모델을 bake 소스로
-// ─────────────────────────────────────────────────────────
 void NavHelper::Render_SourceSelector()
 {
 	if (!ImGui::Button("Use Selected Object's Model", ImVec2(-1, 24)))
@@ -218,9 +212,6 @@ void NavHelper::Render_SourceSelector()
 	if (m_AutoBake) BakePreview();
 }
 
-// ─────────────────────────────────────────────────────────
-// rcConfig 파라미터 UI
-// ─────────────────────────────────────────────────────────
 void NavHelper::Render_ConfigPanel()
 {
 	if (ImGui::CollapsingHeader("Build Parameters", ImGuiTreeNodeFlags_DefaultOpen))
@@ -259,9 +250,6 @@ void NavHelper::Render_ConfigPanel()
 	}
 }
 
-// ─────────────────────────────────────────────────────────
-// 시스템 뷰포트
-// ─────────────────────────────────────────────────────────
 void NavHelper::Render_Viewport()
 {
 #ifdef _DEBUG
@@ -368,9 +356,6 @@ void NavHelper::Render_Viewport()
 #endif
 }
 
-// ─────────────────────────────────────────────────────────
-// 프리뷰 통계 표시
-// ─────────────────────────────────────────────────────────
 void NavHelper::Render_PreviewStats()
 {
 	if (!m_HasPreview) return;
@@ -398,9 +383,6 @@ void NavHelper::Render_PreviewStats()
 #endif
 }
 
-// ─────────────────────────────────────────────────────────
-// Export 패널 (파일 이름 + Export 버튼)
-// ─────────────────────────────────────────────────────────
 void NavHelper::Render_ExportPanel()
 {
 	if (!m_HasPreview)
@@ -418,9 +400,6 @@ void NavHelper::Render_ExportPanel()
 	}
 }
 
-// ─────────────────────────────────────────────────────────
-// rcConfig 생성
-// ─────────────────────────────────────────────────────────
 rcConfig NavHelper::Build_RcConfig() const
 {
 	rcConfig cfg{};
@@ -443,9 +422,6 @@ rcConfig NavHelper::Build_RcConfig() const
 	return cfg;
 }
 
-// ─────────────────────────────────────────────────────────
-// Bake Preview
-// ─────────────────────────────────────────────────────────
 void NavHelper::BakePreview()
 {
 	if (!m_pSelectedModel)
@@ -470,9 +446,6 @@ void NavHelper::BakePreview()
 	}
 }
 
-// ─────────────────────────────────────────────────────────
-// Save Binary (.nnav)
-// ─────────────────────────────────────────────────────────
 void NavHelper::SaveBinary()
 {
 	if (!m_pSelectedModel || m_PreviewCells.empty())
@@ -499,9 +472,6 @@ void NavHelper::SaveBinary()
 	}
 }
 
-// ─────────────────────────────────────────────────────────
-// Debug Draw
-// ─────────────────────────────────────────────────────────
 #ifdef _DEBUG
 
 void NavHelper::Render_PreviewDebug(const Shared<PrimitiveBatch<DirectX::VertexPositionColor>>& batch)
@@ -527,9 +497,6 @@ void NavHelper::Render_PreviewDebug(const Shared<PrimitiveBatch<DirectX::VertexP
 
 #endif
 
-// ─────────────────────────────────────────────────────────
-// Factory
-// ─────────────────────────────────────────────────────────
 Shared<NavHelper> NavHelper::Create()
 {
 	auto instance = make_shared<NavHelper>();

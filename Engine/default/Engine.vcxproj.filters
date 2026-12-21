@@ -216,6 +216,18 @@
     <None Include="..\bin\shaders\EngineShaderVertex.hlsli">
       <Filter>02. ShaderFiles</Filter>
     </None>
+    <None Include="..\bin\shaders\EngineShaderCommon.hlsli">
+      <Filter>02. ShaderFiles</Filter>
+    </None>
+    <None Include="..\bin\shaders\EngineShaderNoise.hlsli">
+      <Filter>02. ShaderFiles</Filter>
+    </None>
+    <None Include="..\bin\shaders\EngineShaderSceneTexture.hlsli">
+      <Filter>02. ShaderFiles</Filter>
+    </None>
+    <None Include="..\bin\shaders\EngineShaderScreenPass.hlsli">
+      <Filter>02. ShaderFiles</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\public\GraphicDevice.h">
@@ -835,6 +847,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <FxCompile Include="..\bin\shaders\BloomShader.hlsl">
+      <Filter>02. ShaderFiles</Filter>
+    </FxCompile>
     <FxCompile Include="..\bin\shaders\DeferredShader.hlsl">
       <Filter>02. ShaderFiles</Filter>
     </FxCompile>

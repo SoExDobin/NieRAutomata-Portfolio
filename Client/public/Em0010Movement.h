@@ -9,7 +9,6 @@ NS_BEGIN(Client)
 
 class Em0010;
 
-// Root-motion movement of the small machines (Em0010, Em0000): the owner Monster hands it the body's root motion.
 class CLIENT_DLL Em0010Movement final : public Movement
 {
 public:

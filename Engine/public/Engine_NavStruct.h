@@ -3,9 +3,6 @@
 
 namespace Engine
 {
-	/// .nnav 헤더. 셀은 원본 모델의 로컬 공간(ModelSettings pre-transform 적용 후)에 있다.
-	/// 파일 이름이 모델 태그이며, 런타임에 그 모델을 그리는 GameObject의 월드 행렬로 옮겨 쓴다.
-	/// 디스크 이미지와 1:1이어야 하므로 패딩 없는 레이아웃을 static_assert로 고정한다.
 	struct NavMeshHeader
 	{
 		char     magic[4]{ 'N','N','A','V' };   // 매직 넘버

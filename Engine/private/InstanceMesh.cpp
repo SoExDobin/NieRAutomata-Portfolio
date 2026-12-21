@@ -99,8 +99,6 @@ HRESULT InstanceMesh::Render()
 		return S_OK;
 	}
 
-	// F7 끔: 인스턴싱이 없는 렌더러가 오브젝트마다 world를 올리듯, 인스턴스마다 한 개짜리 버퍼에 그 world를 쓰고
-	// 바인딩한 뒤 그린다. 이 업로드·바인딩 비용까지 내야 인스턴싱과 공정하게 비교된다.
 	if (!m_VBSingle)
 	{
 		D3D11_BUFFER_DESC singleDesc{};

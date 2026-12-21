@@ -3,10 +3,6 @@
 
 namespace Engine {
 enum class WINMODE { FULL, WIN };
-// STATIC: opaque objects that never move (world tiles). Drawn into the G-buffer with NONBLEND; the shadow pass caches their depth.
-// DECAL: meshes whose material blends into the G-buffer over the opaque surface below (road paint, cracks).
-// Drawn after STATIC and NONBLEND in the same G-buffer pass, before lighting; they cast no shadow.
-// EMISSIVE: glow drawn into RT_EMISSIVE after the lit scene (machine eyes); the grade adds it and blooms it.
 enum class RENDERGROUP { PRIORITY, NONLIGHT, STATIC, NONBLEND, DECAL, BLEND, DISTORTION, WORLDUI , UI, EMISSIVE, UI_OVERLAY, END };
 enum class WORLD_STATE { RIGHT, UP, LOOK, POSITION, END };
 enum class D3DTS { VIEW, PROJ, END };
@@ -16,10 +12,16 @@ enum class LIGHT { DIRECTIONAL, POINT, SPOT, END };
 enum class EVENT_TYPE { ONCE, PERMANENT };
 enum class COLLIDER_TYPE { SPHERE, AABB, OBB, END };
 enum class NOTIFY_TYPE { POINT, RANGE };
-enum class DEFERRED { DEBUG, DIRECTIONAL, POINT, COMBINED, SSAO, SSAO_BLUR, SHADOW_DEBUG, DEPTH_REDUCE, SPOT, END};
-// PostProcessShader pass order: screen passes after the deferred composite.
-enum class POSTPROCESS { VOLUMETRIC, VOLUMETRIC_BLUR, GRADE, BLOOM_H, BLOOM_V, END };
-enum class ConstantBuffer { Material, Camera, Object, Light, Screen, Skeletal, Shadow, PostProcess, END };
+enum class DEFERRED { DEBUG, DIRECTIONAL, POINT, COMBINED, SSAO, SSAO_BLUR, SHADOW_DEBUG, DEPTH_REDUCE, SPOT,
+	CASCADE0_DEBUG, CASCADE1_DEBUG, DIFF_DEBUG, FROXEL_DEBUG,
+	CHANNEL_DEBUG, DEPTH_DEBUG, FROXEL_VOLUME_DEBUG,
+	ENVIRONMENT_CAPTURE_DEBUG, ENVIRONMENT_PREFILTER_DEBUG, ENVIRONMENT_IRRADIANCE_DEBUG, ENVIRONMENT_BRDF_DEBUG,
+	FURNACE_DEBUG, END };
+enum class POSTPROCESS { FROXEL_INJECT, FROXEL_INTEGRATE, GRADE, FROXEL_RESOLVE, VOLUMETRIC_REFERENCE, END };
+// BloomShader pass order: the horizontal then vertical blur of the bloom prefilter.
+enum class BLOOM { HORIZONTAL, VERTICAL, END };
+enum class ENVIRONMENT { BRDF_LUT, PREFILTER, IRRADIANCE, END };
+enum class ConstantBuffer { Material, Camera, Object, Light, Screen, Skeletal, Shadow, PostProcess, Environment, Beam, END };
 //enum class COLLISION_STATE { ENTER, STAY, EXIT, END };
 
 enum class SOUNDCHANNEL

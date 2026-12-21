@@ -20,7 +20,6 @@ public:
 
 private:
 	void Update_Wander(Float timeDelta);
-	// A passive gun machine (park visitor) raises its gun, fires a firework shell into the sky and lowers it.
 	void Update_Salute(Float timeDelta);
 
 private:

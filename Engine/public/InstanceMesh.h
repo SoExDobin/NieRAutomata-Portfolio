@@ -3,9 +3,6 @@
 
 NS_BEGIN(Engine)
 
-/* 같은 정적 지오메트리를 인스턴스(INSTANCE_DATA)마다 한 번씩 그린다. 정점·인덱스 버퍼는 원본 StaticMesh와 공유하고
-   인스턴스 버퍼만 자기 것이다. Model::Set_Instances가 클론의 공유 메시를 이 사본으로 바꾸므로, 프로토타입과
-   같은 모델을 쓰는 다른 클론은 영향을 받지 않는다. 그리는 셰이더는 VTXMESH_INSTANCE 레이아웃이어야 한다. */
 class InstanceMesh final : public StaticMesh
 {
 public:
@@ -23,8 +20,6 @@ public:
 
 public:
 	HRESULT Bind_Resources() override;
-	/* F7 Instancing(Renderer)이 켜져 있으면 DrawIndexedInstanced 한 번으로 그린다. 꺼져 있으면 인스턴싱이 없는
-	   렌더러처럼 인스턴스마다 그 world를 GPU에 올리고(Map/Unmap) 바인딩한 뒤 한 번씩 그린다. 화면은 같다. */
 	HRESULT Render() override;
 	void On_Destroy() override;
 

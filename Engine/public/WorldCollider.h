@@ -3,8 +3,6 @@
 
 NS_BEGIN(Engine)
 
-/// 월드 지오메트리를 PhysX 정적 액터로 올리고, 자기 수명 동안만 유지한다.
-/// 게임플레이 판정용 Collider(AABB/OBB/Sphere)와는 역할이 다르다.
 class ENGINE_DLL WorldCollider final : public Component
 {
 public:

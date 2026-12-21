@@ -177,10 +177,14 @@
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <None Include="..\bin\shaders\EngineShaderCommon.hlsli" />
     <None Include="..\bin\shaders\EngineShaderConstantBuffer.hlsli" />
     <None Include="..\bin\shaders\EngineShaderDefine.hlsli" />
     <None Include="..\bin\shaders\EngineShaderMaterial.hlsli" />
     <None Include="..\bin\shaders\EngineShaderMaterialTexture.hlsli" />
+    <None Include="..\bin\shaders\EngineShaderNoise.hlsli" />
+    <None Include="..\bin\shaders\EngineShaderSceneTexture.hlsli" />
+    <None Include="..\bin\shaders\EngineShaderScreenPass.hlsli" />
     <None Include="..\bin\shaders\EngineShaderVertex.hlsli" />
     <None Include="ExportBuildArtifacts.bat" />
   </ItemGroup>
@@ -404,6 +408,7 @@
     <ClCompile Include="..\private\WorldUIObject.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <FxCompile Include="..\bin\shaders\BloomShader.hlsl" />
     <FxCompile Include="..\bin\shaders\DeferredShader.hlsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

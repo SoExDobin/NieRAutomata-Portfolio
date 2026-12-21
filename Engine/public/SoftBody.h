@@ -4,12 +4,6 @@
 NS_BEGIN(Engine)
 class Model;
 
-/* 치마·머리처럼 본 사슬을 Jolt 소프트바디로 흔든다. 모델 폴더의 <모델 태그>_softbody.json(NieR 천 clp·clh·clw를 옮긴 것)이
-   사슬 마디와 몸 콜라이더를 정한다. 소유 파트가 매 프레임 애니메이션 포즈를 낸 뒤 Simulate를 부르면 결과가 그 본들의
-   결합 행렬로 들어간다. 사슬 첫 마디는 애니메이션에 붙어 있고, 아래 마디는 마디마다 rotLimit 원뿔이 허락하는 거리 안에서 움직인다.
-   - Simulation: 끄면 클립 포즈 그대로다.
-   - Damping·Gravity·SwingLimit·Follow: 데이터의 감쇠·중력·흔들림 한계·원래 자세 복원에 곱하는 배율.
-   - Wind: json winds(NieR clw)의 바람 세기에 곱하는 배율. 0이면 바람이 없다. */
 class ENGINE_DLL SoftBody final : public Component
 {
 public:
@@ -25,9 +19,6 @@ public:
 	void On_Destroy() override;
 
 public:
-	/// 애니메이션 포즈와 소유 파트의 월드 행렬이 정해진 뒤 부른다. 처음 부를 때 천을 만들고, 데이터가 없으면 아무것도 하지 않는다.
-	/// 다른 모델에 매달린 파트(em3000 머리의 사슬·줄)는 몸 콜라이더가 그 모델의 뼈에 있다(json colliderModel).
-	/// 그때 colliderModel과 그 월드 행렬을 넘기고, 넘기지 않으면 콜라이더도 model에서 찾는다.
 	void Simulate(const Shared<Model>& model, const Matrix& worldMatrix, Float timeDelta,
 		const Shared<Model>& colliderModel = nullptr, const Matrix& colliderWorldMatrix = Matrix::Identity);
 
@@ -54,8 +45,6 @@ private:
 		Float   weight{};
 		Bool    capsule{};
 	};
-	// clw 한 줄. 값은 모델 공간, 1/60초 단위다. 돌풍은 timer 프레임 동안 일고 0~delayMax 프레임 쉰다(timer 0이면 늘 분다).
-	// 세기는 swingRate만큼 swingSpeed로, 방향은 Y축으로 rotMax만큼 rotSpeed로 사인파를 그린다.
 	struct WIND
 	{
 		Vector3 from{};

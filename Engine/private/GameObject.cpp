@@ -18,10 +18,6 @@ GameObject::GameObject(const GameObject& prototype)
     m_TypeAncestors = prototype.m_TypeAncestors;
     m_IsActive = prototype.m_IsActive;
 
-    // TODO : Clone 시점에 부모 자식 관계는 어떻게 할 것인지 고민 필요
-    // TODO : Prototype의 자식들은 어떻게 할 것인지 고민 필요
-    // TODO : 이전 속성, 상태들은 어떻게 할거인지 고민 필요
-
 	m_Transform = Get_Component<Transform>();
 }
 

@@ -9,7 +9,6 @@ NS_END
 
 NS_BEGIN(Client)
 
-// Dodge streaks and animated body echoes, drawn at the dodge origin with the original material textures.
 class CLIENT_DLL Pl0000EvadeGhost final : public GameObject
 {
 public:
@@ -28,7 +27,6 @@ public:
 		Shared<Shader>			shader{ nullptr };
 	} EVADE_GHOST_DESC;
 
-	// Pass the shader side provides in Shader_VtxAnimMesh; reads g_GhostColor and g_GhostAlpha.
 	static constexpr const Char* GhostPass = "PL_Ghost";
 
 public:

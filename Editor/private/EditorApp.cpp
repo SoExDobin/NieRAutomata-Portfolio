@@ -18,12 +18,6 @@
 EditorApp::EditorApp() {}
 
 #ifdef _DEBUG
-// Dev check of what the level really renders: once the level is loaded, the Scene View camera looks along
-// +Z and then -Z at the object drawing NIER_SCENE_CAPTURE's model, and each view is saved as
-// SceneCapture/scene-<tag>-{pz,nz}.png (Scene View = editor camera, full deferred pipeline).
-// NIER_SCENE_CAPTURE_VIEWS="ex ey ez tx ty tz;..." replaces those views with explicit world-space eye/target
-// pairs saved as scene-<tag>-v<N>.png (map tiles: views near the player instead of the whole tile).
-// Each save also logs the D3D debug layer error count.
 void EditorApp::Update_SceneCapture()
 {
     wchar_t tag[64]{};
@@ -33,9 +27,6 @@ void EditorApp::Update_SceneCapture()
     const uint32 level = GAME_INSTANCE->Get_CurrentLevelIndex();
     if (!GAME_INSTANCE->LevelLoad_Finished() || level == ETOI(LEVEL::LOADING))
         return;
-    // NIER_SCENE_CAPTURE_LEVEL=N captures level N instead of the start level (Level Select reset), and
-    // NIER_SCENE_CAPTURE_SCENE=<scene .json> then loads that file over it, so trial values are captured from a
-    // scratch copy without touching ProjectSetting/Scene.
     wchar_t levelText[8]{};
     if (0 == _wgetenv_s(&length, levelText, L"NIER_SCENE_CAPTURE_LEVEL") && 0 != levelText[0] &&
         static_cast<uint32>(_wtoi(levelText)) != level)
@@ -50,16 +41,18 @@ void EditorApp::Update_SceneCapture()
             static_cast<uint32>(GAME_INSTANCE->DeSerializeLevel(scenePath)));
 
     const uint32 frame = ++m_SceneCaptureFrame;
-    // NIER_SCENE_CAPTURE_SHADOW=0 captures with the cascaded shadows off (on/off comparison in one layout).
     wchar_t shadowText[8]{};
     if (frame == 1 && 0 == _wgetenv_s(&length, shadowText, L"NIER_SCENE_CAPTURE_SHADOW") &&
         wstring_view(shadowText) == L"0" && GAME_INSTANCE->Get_Shadow())
         GAME_INSTANCE->Toggle_Shadow();
-    // NIER_SCENE_CAPTURE_OCCLUSION=0 captures with the F6 occlusion culling off (on/off comparison).
     wchar_t occlusionText[8]{};
     if (frame == 1 && 0 == _wgetenv_s(&length, occlusionText, L"NIER_SCENE_CAPTURE_OCCLUSION") &&
         wstring_view(occlusionText) == L"0" && GAME_INSTANCE->Get_Occlusion())
         GAME_INSTANCE->Toggle_Occlusion();
+    wchar_t renderTargetText[8]{};
+    if (frame == 1 && 0 == _wgetenv_s(&length, renderTargetText, L"NIER_SCENE_CAPTURE_RT") &&
+        wstring_view(renderTargetText) == L"1" && !GAME_INSTANCE->Get_RenderTargetDebug())
+        GAME_INSTANCE->Toggle_RenderTargetDebug();
     const auto findTarget = [&]() -> Shared<GameObject> {
         for (const auto& [id, object] : GAME_INSTANCE->Get_GameObjects(level))
             if (const Shared<Model> model = object ? object->Get_Component<Model>() : nullptr;
@@ -67,8 +60,6 @@ void EditorApp::Update_SceneCapture()
                 return object;
         return nullptr;
     };
-    // The camera is placed directly (Focus_Object eases over time). The distance fits the posed bounds;
-    // the head close-up targets the top fifth of them.
     const auto aim = [&](Float yaw, Bool head) {
         const Shared<GameObject> target = findTarget();
         const Shared<EditorCamera> camera = EDITOR->Get_EditorCamera();
@@ -99,7 +90,6 @@ void EditorApp::Update_SceneCapture()
             GUID_ContainerFormatPng, file.c_str()) : E_FAIL;
         LOG_INFO(L"[SceneCapture] {} 0x{:08X}", file.wstring(), static_cast<uint32>(saved));
 
-        // D3D debug layer errors since start, so a capture run also proves the level rendered cleanly.
         uint32 d3dErrors = 0;
         string firstError;
         ComPtr<ID3D11InfoQueue> queue;
@@ -153,7 +143,6 @@ void EditorApp::Update_SceneCapture()
                     LOG_INFO(L"[SceneCapture] {} local center ({} {} {}) extents ({} {} {})", tag,
                         local.Center.x, local.Center.y, local.Center.z, local.Extents.x, local.Extents.y, local.Extents.z);
             }
-        // View i is placed at frame 60(i+1) and saved 60 frames later, when the next one is placed.
         if (frame % 60 == 20)
             m_SceneCaptureViewStart = std::chrono::steady_clock::now();
         if (frame % 60 != 0 || frame < 60)
@@ -181,7 +170,6 @@ EditorApp::~EditorApp()
 }
 
 HRESULT EditorApp::Initialize() {
-    // Level count and game resolution from ProjectSetting/EngineDesc.json, as the Launcher; the Editor keeps its own start level.
     ENGINE_DESC desc = {};
     ClientSettingManager::GetInstance()->Load_EngineDesc(desc);
     desc.hWnd = g_hWnd;

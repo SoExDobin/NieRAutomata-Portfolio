@@ -110,8 +110,6 @@ void ThirdPersonCamera::Priority_Update(Float timeDelta)
 		m_OrbitY += m_OrbitVelocityY * timeDelta * 60.f;
 		m_OrbitY = clamp(m_OrbitY, -30.f, 60.f);
 
-		// While the player holds a lock-on of their own, the camera swings round behind them to keep the target ahead;
-		// the mouse still turns it.
 		if (const auto player = Cast<Pl0000>(target); player && player->Is_ManualLockOn())
 		{
 			const Vector3 toLockOn = player->Get_LockOnTarget().lock()->Get_Transform()->Get_Position() - targetTransform->Get_Position();
@@ -143,9 +141,6 @@ void ThirdPersonCamera::Priority_Update(Float timeDelta)
 		Float followFactor = 1.f - pow(0.7f, timeDelta * 60.f);
 		Vector3 cameraPos = Vector3::Lerp(m_Transform->Get_Position(), targetPos, followFactor);
 
-		// pivot과 카메라 사이에 벽·바닥이 있으면 그 앞까지 바로 당긴다. Lerp로 당기면 벽 속이 한 프레임 보인다.
-		// 풀리면 위 Lerp가 원래 거리로 천천히 되돌린다. 가운데 레이 하나로는 벽을 스칠 때 근평면이 새므로
-		// 카메라 좌우·상하로 여유만큼 벌린 레이를 더 쏴서 가장 가까운 것을 쓴다.
 		const Vector3 toCamera = cameraPos - pivotPos;
 		const Float cameraDistance = toCamera.Length();
 		if (cameraDistance > 0.0001f)
@@ -180,11 +175,19 @@ void ThirdPersonCamera::Update(Float timeDelta)
 
 }
 
+void ThirdPersonCamera::Set_Orbit(Float yawDegrees, Float pitchDegrees, Float distance)
+{
+	m_OrbitX = yawDegrees;
+	m_OrbitY = clamp(pitchDegrees, -30.f, 60.f);
+	m_OrbitVelocityX = 0.f;
+	m_OrbitVelocityY = 0.f;
+	m_Distance = clamp(distance, m_MinDistance, m_MaxDistance);
+}
+
 void ThirdPersonCamera::Hold(Bool hold)
 {
 	if (m_IsHeld && !hold)
 	{
-		// The cutscene's last pose becomes the orbit: Priority_Update then only eases the position to the orbit distance.
 		m_Transform->Update_WorldMatrix();
 		const Vector3 angles = m_Transform->Get_Rotation();
 		m_OrbitX = XMConvertToDegrees(angles.y);

@@ -19,7 +19,6 @@ public:
 		const Char* targetBoneName;
 		Float radius{};
 		Vector3 offset{};
-		// Non-zero: a box with these half extents, turned by rotation (radians, as OBBCollider takes it), instead of the sphere.
 		Vector3 extents{};
 		Vector3 rotation{};
 	} MONSTER_AOE_DESC;

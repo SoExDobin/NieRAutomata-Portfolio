@@ -26,7 +26,6 @@ public:
     operator Shared<Transform>() const { return m_Transform; }
 	Shared<Transform> Get_Transform() const { return m_Transform; }
 	ObjectGuid Get_ObjectGuid() const { return m_ObjectGuid; }
-	/* The level this object was placed in; code-made children, events and spawns go to the same level. */
 	uint32 Get_LevelIndex() const { return m_LevelIndex; }
 	// Runtime-owned objects may use Prefab assets without becoming authored Scene objects.
 	virtual Bool Is_SceneSerializable() const { return true; }

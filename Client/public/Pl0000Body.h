@@ -51,9 +51,7 @@ private:
 	HRESULT Ready_Components();
 	HRESULT Ready_AnimationNotify();
 	void Play_PendingFootsteps();
-	// Notifies fire before Movement; consume at Late_Update after the parent's controller move.
 	vector<wstring> m_PendingFootsteps;
-	// This level's tiles with water, gathered on the first grounded footstep instead of scanning the level each step.
 	vector<Weak<WorldMap>> m_WaterTiles;
 	Bool m_WaterTilesGathered{ false };
 

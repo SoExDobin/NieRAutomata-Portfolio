@@ -82,7 +82,6 @@ HRESULT ConfettiEffect::Ready_Components(const CONFETTI_EFFECT_DESC& desc)
 	if (nullptr == m_Buffer)
 		return E_FAIL;
 
-	// Texture/Effect/Confetti/Confetti.png: data010 texture 125's 30 frames of 256x64 stacked into one 256x1920 atlas.
 	auto textureDesc = Texture::TEXTURE_DESC{ Get_LevelIndex(), L"Effect_Confetti" };
 	m_Texture = Add_Component<Texture>(ETOI(LEVEL::GAMEPLAY), &textureDesc);
 	if (nullptr == m_Texture)

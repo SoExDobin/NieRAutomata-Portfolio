@@ -1,11 +1,6 @@
 #include "EngineShaderDefine.hlsli"
 #include "EngineShaderVertex.hlsli"
 
-// The in-game weapon halo is core.eff/093 (092 is the half-size one). Halo_core093.model holds its ring emitters
-// in effect units, one mesh each: 0 circuit, 1 lettering (both on the flat torus ef0008), 2 streak (the thin
-// cylinder band ef0041). Record 0, a faint camera-facing glow, is drawn from a quad. Record 1 (007/7 on a sphere)
-// is left out: it reads as a bubble around the hilt, which the in-game captures do not show.
-// Colours and strengths are the .est MOVE rgb and alpha, added on top of the scene.
 Texture2D g_HaloLetteringMap;   // 041/1
 Texture2D g_HaloCircuitMap;     // 041/0
 Texture2D g_HaloStreakMap;      // 306/31
@@ -41,7 +36,6 @@ VS_OUT VS_Main(VS_IN input)
     return output;
 }
 
-// A unit quad (xy in -0.5..0.5) turned to the camera at the halo centre, keeping the halo's world scale.
 VS_OUT VS_Glow(VS_IN input)
 {
     VS_OUT output;
@@ -68,14 +62,12 @@ VS_OUT VS_TransitionBlade(VS_IN input)
     return output;
 }
 
-// The glyph images are alpha masks (041/0 repeats its alpha in RGB); multiplying both would square thin strokes away.
 float4 PS_Circuit(VS_OUT input) : SV_TARGET0
 {
     float mask = g_HaloCircuitMap.SampleBias(LinearWrapSampler, input.uv, RingMipBias).a;
     return float4(float3(1.3f, 1.1f, 0.9f) * 3.8f * HaloEmissive * mask, 0.f);
 }
 
-// The record's alpha is 0.3; raised to 1 so the lettering reads at the halo's on-screen size.
 float4 PS_Lettering(VS_OUT input) : SV_TARGET0
 {
     float mask = g_HaloLetteringMap.SampleBias(LinearWrapSampler, input.uv, RingMipBias).a;
@@ -108,8 +100,6 @@ float4 PS_TransitionGlint(VS_OUT input) : SV_TARGET0
     return float4(float3(1.f, 0.9f, 0.7f) * texel.a * g_TransitionIntensity * 7.f, 0.f);
 }
 
-// Additive light, depth-tested without depth writes, so one Halo cannot cut another's light. The rings keep
-// back-face culling so the flattened torus shows one face at a time.
 #define HALO_PASS(name, rs, vs, ps) \
     pass name \
     { \

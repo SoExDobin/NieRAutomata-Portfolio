@@ -20,7 +20,7 @@ public:
 
 private:
 	unordered_set<uint32> m_EnterAnim;
-	Bool m_CanAwait{ true };	// melee coming out of AWAIT runs in to strike instead of strafing again
+	Bool m_CanAwait{ true };
 
 public:
 	static Shared<StateEm0010_Chase> Create(const wstring& tag, const Shared<Em0010>& owner);

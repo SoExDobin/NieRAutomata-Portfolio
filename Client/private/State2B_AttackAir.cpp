@@ -197,7 +197,6 @@ void State2B_AttackAir::Slam_MonstersAround()
 
 void State2B_AttackAir::Begin_LightDown()
 {
-	// The small sword's plunge: the same homing fall as the heavy one, the stab lands with a shockwave (WP0070 notify).
 	m_Mode = AIR_MODE::PLUNGE;
 	m_Movement.lock()->Set_Gravity(80.f);
 	m_Movement.lock()->Reset_VerticalVelocity();
@@ -221,7 +220,6 @@ void State2B_AttackAir::Begin_LightCombo()
 	m_Movement.lock()->Set_Gravity(0.f);
 	m_Movement.lock()->Reset_VerticalVelocity();
 
-	// Set once for the whole combo like the ground combo, so a hit's Reduce_RootMotion lasts until the state ends.
 	Pl0000Movement::PL0000_MOVEMENT_DATA movementData{};
 	movementData.isJump = true;
 	movementData.isAttack = true;
@@ -262,7 +260,6 @@ void State2B_AttackAir::Update_LightCombo(Float timeDelta)
 	if (Try_Glide())
 		return;
 
-	// The clip's root motion carries the body forward; WASD adds air control and a lock-on target keeps the body facing it.
 	const Vector3 direction = Calculate_Direction();
 	if (direction.LengthSquared() > 0.f)
 		movement->Add_Correction(direction * n_AirMoveSpeed * timeDelta);
@@ -305,8 +302,6 @@ void State2B_AttackAir::Update_LightCombo(Float timeDelta)
 
 Bool State2B_AttackAir::Try_Glide()
 {
-	// A press, not a hold as in the jump: the air combo has no double jump for Space to mean instead. Letting go
-	// drops into the jump's fall.
 	return m_Input.lock()->Is_KeyDown(UBYTE(DIKEYBOARD_SPACE)) &&
 		m_States.lock()->Change_State(Pl0000::PL0000_STATE::POD_GLIDE);
 }

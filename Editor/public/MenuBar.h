@@ -26,9 +26,9 @@ private:
 
 	Bool m_ShowProjectSettings = false;
 	char m_PrefabName[MAX_PATH]{};
-	Bool m_LayoutLightsApplyPending = false;	// lights spawned this frame get their Color/Range next frame
+	Bool m_LayoutLightsApplyPending = false;
 
-	uint32 m_PrevToggleKeys = 0;	// one bit per DebugToggles entry (MenuBar.cpp), set while its key is held
+	uint32 m_PrevToggleKeys = 0;
 	Bool m_PrevFrameStatsKey = false;
 	Bool m_ShowFrameStats = true;	// Editor starts with frame stats shown (F1)
 

@@ -21,7 +21,6 @@ Bool StateEm3004_Dead::StateEnterInvoke()
 	m_Body.lock()->Begin_Shatter();
 	explodeDesc.size = ExplodeSize;
 	GAME_INSTANCE->Instantiate<ExplodeEffect>(L"ExplodeEffect", m_Owner.lock()->Get_LevelIndex(), &explodeDesc);
-	// Placeholder until the original death explosion sound is extracted (as StateEm0010_Dead).
 	GAME_INSTANCE->PlaySoundFXOnce(L"Wp0220_Charge_Impact", SOUNDCHANNEL::CHANNEL_25, 0.4f);
 	return true;
 }

@@ -84,9 +84,6 @@ Bool NavCell::IsIn(const Vector3& position, int32* outNeighborIndex) const
 		Vector3 dir = position - m_Points[i];
 		dir.y = 0.f;
 
-		// 내적(Dot) 검사: 밖으로 나가는 방향(m_Normals)과 내 방향(dir)이 일치하는가?
-		// 내적 값(Dot)이 양수라면 해당 선분을 넘어서 바깥으로 나갔음을 의미
-		// (부동 소수점 오차 보정을 위해 약간의 epsilon 여유를 둠)
 		if (dir.Dot(m_Normal[i]) > 0.001f)
 		{
 			if (outNeighborIndex)

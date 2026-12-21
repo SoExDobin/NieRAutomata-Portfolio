@@ -71,7 +71,6 @@ HRESULT Em8000Body::Initialize(void* arg)
 	}
 
 	m_RootBoneIndex = m_Model->Get_BoneIndexByName("em8000");
-	// bone3 carries the sphere body (its height moves in the jumps), bone16 the round lens on its front.
 	m_BodyBoneIndex = m_Model->Get_BoneIndexByName("bone3");
 	m_EyeBoneIndex = m_Model->Get_BoneIndexByName("bone16");
 	m_GunBoneIndex = m_Model->Get_BoneIndexByName("bone32");
@@ -97,7 +96,6 @@ HRESULT Em8000Body::Initialize(void* arg)
 	}
 	m_Model->Set_LocalRootNode(m_RootBoneIndex);
 	m_HiddenMeshes.assign(m_Model->Get_NumMeshes(), false);
-	// The round lens faces out of the sphere body: from bone3 through bone16 in the bind pose, kept in bone16's space.
 	const Matrix bindEye = m_Model->Get_BindBoneMatrix(m_EyeBoneIndex);
 	m_EyeFacing = Vector3::TransformNormal(bindEye.Translation() - m_Model->Get_BindBoneMatrix(m_BodyBoneIndex).Translation(),
 		bindEye.Invert());
@@ -214,7 +212,6 @@ void Em8000Body::Begin_Laser()
 	const Shared<EmLaser> laser = m_Laser.lock();
 	if (!owner || !laser) return;
 
-	// Tipped down to land on the floor as far out as the player stands; the body's turn in 0701 then sweeps it round.
 	const Vector3 eye = Get_BonePosition(m_EyeBoneIndex);
 	const Float floorY = owner->Get_Transform()->Get_Position().y;
 	Float reach = LaserMaxReach;
@@ -250,8 +247,6 @@ void Em8000Body::Track_Eye(Float timeDelta)
 	Vector3 facing = Vector3::TransformNormal(m_EyeFacing, eye);
 	facing.Normalize();
 
-	// The turn that brings that facing round onto the player (in model space, as the bone matrices are), no more than
-	// EyeTrackAngle; none when it should look ahead with the pose.
 	Quaternion goal{};
 	const Shared<GameObject> target = owner->Get_Target();
 	const Shared<EmLaser> laser = m_Laser.lock();
@@ -426,7 +421,6 @@ void Em8000Body::Fire_Cone(uint32 count, Bool permanent)
 	const Shared<GameObject> owner = Get_Owner();
 	if (!owner) return;
 
-	// The cone's axis: level out from the sphere's centre through the lens, as the laser, so it follows the spin.
 	const Vector3 eye = Get_BonePosition(m_EyeBoneIndex);
 	Vector3 look = eye - Get_BodyPosition();
 	look.y = 0.f;
@@ -447,7 +441,6 @@ void Em8000Body::Fire_Cone(uint32 count, Bool permanent)
 	desc.isPermanent = permanent;
 	desc.speed = ConeShotSpeed;
 	desc.maxDistance = ConeShotRange;
-	// Even over the cone's cap: cos of the angle off the axis uniform, round the axis uniform.
 	const Double minCos = cos(XMConvertToRadians(ConeShotAngle));
 	for (uint32 i = 0; i < count; ++i)
 	{
@@ -510,7 +503,6 @@ void Em8000Body::Late_Update(Float timeDelta)
 {
 	m_Transform->Update_WorldMatrix();
 	Update_CombineWorldMatrix(*m_Transform->Get_WorldMatrixPtr());
-	// The held sounds go where the boss goes (the ball rolls 30 m and more under its rolling loop).
 	GAME_INSTANCE->MoveLoopSound3D(m_LoopSound, m_CombinedWorldMatrix.Translation());
 	GAME_INSTANCE->MoveLoopSound3D(m_HumSound, m_CombinedWorldMatrix.Translation());
 	Track_Eye(timeDelta);
@@ -530,7 +522,6 @@ HRESULT Em8000Body::Render()
 {
 	if (FAILED(Bind_ShaderResources()))
 		return E_FAIL;
-	// The front eye (the disc inside the head's rim) glows red the whole fight, as in the reference.
 	if (GAME_INSTANCE->Get_DrawingGroup() == RENDERGROUP::EMISSIVE)
 		return EmTelegraph::Render_Eyes(m_Model, m_Shader, m_TellAge);
 
@@ -553,7 +544,6 @@ HRESULT Em8000Body::Render()
 
 void Em8000Body::Submit_RenderGroup()
 {
-	// Also runs in edit mode, where Late_Update does not: keep the mesh on the owner's transform.
 	m_Transform->Update_WorldMatrix();
 	Update_CombineWorldMatrix(*m_Transform->Get_WorldMatrixPtr());
 	GAME_INSTANCE->Add_RenderGroup(RENDERGROUP::NONBLEND, shared_from_this());
@@ -643,7 +633,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 	const auto bladeSparks = [this]() { for (const int32 bone : m_BladeBoneIndices) Throw_Sparks(bone, FootImpact, true, HitSparkAhead); };
 	const auto bodySparks = [this]() { Throw_Sparks(m_BodyBoneIndex, BodyImpact); };
 
-	// Frames are 60 per second. The hover loops' hum is held by StateEm8000_Move (Play_LoopSound) over the whole step.
 	for (const auto& [start, end] : { std::pair{ anim::MOVE_F_START, anim::MOVE_F_END }, std::pair{ anim::MOVE_B_START, anim::MOVE_B_END },
 		std::pair{ anim::MOVE_L_START, anim::MOVE_L_END }, std::pair{ anim::MOVE_R_START, anim::MOVE_R_END } })
 	{
@@ -657,7 +646,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 	m_Model->Add_AnimNotify(ETOI(anim::DEAD), {
 		notify{ L"em8000_death", 2.f, [playSound]() { playSound(L"em8000_death"); } },
 	});
-	// 0541 seq: the ball dying unfolds back onto its legs before it collapses (StateEm8000_Dead).
 	m_Model->Add_AnimNotify(ETOI(anim::BALL_OUT), {
 		notify{ L"em8000_robo_tranceform", 1.f, [playSound]() { playSound(L"em8000_robo_tranceform"); } },
 	});
@@ -669,8 +657,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 		notify{ L"em8000_dizzy_end", 0.f, [playSound]() { playSound(L"em8000_dizzy_end"); } },
 		notify{ L"em8000_tail_down_recover", 10.f, [playSound]() { playSound(L"em8000_tail_down_recover"); } },
 	});
-	// 2050/2051 seq: stirring on the wall, then the jump, the fall and the landing, which sends the jump press's
-	// shockwave over the floor (2051 has no attack track of its own; 0515, the other way down, lands with ground boxes).
 	m_Model->Add_AnimNotify(ETOI(anim::INTRO_HANG), {
 		notify{ L"em8000_factory_appear_wait_move", 310.f, [playSound]() { playSound(L"em8000_factory_appear_wait_move"); } },
 	});
@@ -687,8 +673,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 				Spread_Ring(Get_BonePosition(m_BodyBoneIndex), owner->Get_PressAreaRadius(), true);
 		} },
 	});
-	// 0500 seq AttackTrack: the body's box lands at 129-137, and at 135-137 ground boxes of half extent 13 turned four ways
-	// round it hurt anyone standing on the floor there (the shockwave).
 	m_Model->Add_AnimNotify(ETOI(anim::JUMP_PRESS), {
 		notify{ L"em8000_blade_dash_atk_start", 0.f, [playSound]() { playSound(L"em8000_blade_dash_atk_start"); } },
 		notify{ L"em8000_jump_small", 73.f, [playSound]() { playSound(L"em8000_jump_small"); } },
@@ -702,8 +686,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 				Spread_Ring(owner->Get_Transform()->Get_Position(), owner->Get_PressAreaRadius(), true);
 		} },
 	});
-	// 0560 seq: six stomps, each toe in turn; a FlagsTrack flag 8 frames after each impact (FreeArg = the toe) sends its
-	// ring over the floor.
 	m_Model->Add_AnimNotify(ETOI(anim::STOMP_A), {
 		notify{ L"em8000_foot_stomp_start", 0.f, [playSound]() { playSound(L"em8000_foot_stomp_start"); } },
 		notify{ L"em8000_foot_stomp_wsh", 145.f, [playSound]() { playSound(L"em8000_foot_stomp_wsh"); } },
@@ -760,7 +742,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 		notify{ L"Stomp_Sparks2", 487.f, footSparks(1) },
 		notify{ L"Stomp_Sparks5", 558.f, footSparks(4) },
 	});
-	// 0600/0605/0610 seq AttackTrack: the two blades (bone304, bone560) hit at 98-102, 112-118 and 98-103.
 	m_Model->Add_AnimNotify(ETOI(anim::SCISSORS), {
 		notify{ L"em8000_blade_slice_start", 2.f, [playSound]() { playSound(L"em8000_blade_slice_start"); } },
 		notify{ L"em8000_blade_slice_wsh", 71.f, [playSound]() { playSound(L"em8000_blade_slice_wsh"); } },
@@ -789,7 +770,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 		notify{ L"em8000_blade_hammer_end", 160.f, [playSound]() { playSound(L"em8000_blade_hammer_end"); } },
 		notify{ L"Blade_Hit", 98.f, 103.f, bladesOn, bladesOff },
 	});
-	// 0520 seq: the tail comes out, swings round with its spheres on at 115-140, and goes back in.
 	const auto tailOn = [this]() { for (const Weak<MonsterAOE>& attack : m_TailAttacks) Set_Attack(attack, true); };
 	const auto tailOff = [this]() { for (const Weak<MonsterAOE>& attack : m_TailAttacks) Set_Attack(attack, false); };
 	m_Model->Add_AnimNotify(ETOI(anim::TAIL_SWEEP), {
@@ -800,8 +780,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 		notify{ L"em8000_tail_put_in", 250.f, [playSound]() { playSound(L"em8000_tail_put_in"); } },
 		notify{ L"Tail_Hit", 115.f, 140.f, tailOn, tailOff },
 	});
-	// 0530 seq: the tail comes out and over the body; its spheres down the tail (not the feet's) are on at 65-75 as it
-	// comes down, and the box where it lands ahead at 72-80.
 	const auto tailSlamOn = [this]() { for (uint32 i = 0; i + 1 < Em8000::NumTailSpheres; ++i) Set_Attack(m_TailAttacks[i], true); };
 	m_Model->Add_AnimNotify(ETOI(anim::TAIL_SLAM), {
 		notify{ L"em8000_tail_put_out", 0.f, [playSound]() { playSound(L"em8000_tail_put_out"); } },
@@ -815,8 +793,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 			Throw_Sparks(m_TailTipBoneIndex, TailImpact, true, HitSparkAhead); } },
 		notify{ L"Slam_Hit", 72.f, 80.f, [this]() { Set_Attack(m_SlamAttack, true); }, [this]() { Set_Attack(m_SlamAttack, false); } },
 	});
-	// 0555/055a/0556/0557 seq: the tail's drill turned (or stepped) round onto the player, its stab out and back with the
-	// box on bone175 at 10-17 every lap, and the turn back.
 	m_Model->Add_AnimNotify(ETOI(anim::TAIL_STAB_START), {
 		notify{ L"em8000_tail_stinger_start", 0.f, [playSound]() { playSound(L"em8000_tail_stinger_start"); } },
 	});
@@ -836,8 +812,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 	m_Model->Add_AnimNotify(ETOI(anim::TAIL_STAB_END), {
 		notify{ L"em8000_tail_stinger_end", 0.f, [playSound]() { playSound(L"em8000_tail_stinger_end"); } },
 	});
-	// 0540 seq: the plates are thrown off one by one at 73-75 (their toes' armour sounds); StateEm8000_Ball hides them
-	// once the clip ends.
 	const auto shed = [this](uint32 armour) { return [this, armour]() { Burst_Plate(armour); }; };
 	m_Model->Add_AnimNotify(ETOI(anim::BALL_IN), {
 		notify{ L"em8000_step_move", 0.f, [playSound]() { playSound(L"em8000_step_move"); } },
@@ -849,8 +823,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 		notify{ L"Shed_Armour1", 75.f, shed(0) },
 		notify{ L"Shed_Armour6", 75.f, shed(5) },
 	});
-	// 0545-0548 seq AttackTrack: the ball's sphere is on from 0545 f44 through the roll to 0548 f33, off for the
-	// U-turn's first 73 frames (0547) and on again for the way back. The rolling hum is held by StateEm8000_Ball.
 	const auto ballOn = [this]() { Set_Attack(m_BallAttack, true); };
 	const auto ballOff = [this]() { Set_Attack(m_BallAttack, false); };
 	m_Model->Add_AnimNotify(ETOI(anim::BALL_DASH_START), {
@@ -868,8 +840,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 		notify{ L"em8000_ball_rolling_end", 0.f, [playSound]() { playSound(L"em8000_ball_rolling_end"); } },
 		notify{ L"Ball_HitOff", 33.f, ballOff },
 	});
-	// 054A seq: the jump at 24 and the landing at 85, the body's sphere on at 78-91 and the wider one at 91-94. The
-	// landing sends a ring of fire over the floor (reference video late 0:00-0:02), like the stomps' rings.
 	m_Model->Add_AnimNotify(ETOI(anim::BALL_PRESS), {
 		notify{ L"Ball_PressRing", 91.f, [this]() {
 			if (const Shared<Em8000> owner = Cast<Em8000>(Get_Owner()))
@@ -877,14 +847,11 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 		} },
 		notify{ L"em8000_ball_jump", 24.f, [playSound]() { playSound(L"em8000_ball_jump"); } },
 		notify{ L"em8000_ball_jump_impact", 85.f, [playSound]() { playSound(L"em8000_ball_jump_impact"); } },
-		// The sound comes ahead of the ball, which the extra lift keeps up until the clip's landing at 91.
 		notify{ L"Ball_PressSparks", 91.f, bodySparks },
 		notify{ L"Ball_Hit", 78.f, 91.f, ballOn, ballOff },
 		notify{ L"Ball_LandHit", 91.f, 94.f, [this]() { Set_Attack(m_BallLandAttack, true); },
 			[this]() { Set_Attack(m_BallLandAttack, false); } },
 	});
-	// 054B-054D: no attack track; the spin's flag goes up at 054B f85 and stays up through 054C, so the body's sphere
-	// hurts from then until 054D (once a lap of 054C).
 	m_Model->Add_AnimNotify(ETOI(anim::BALL_SPIN_START), {
 		notify{ L"em8000_ball_side_spin_start", 1.f, [playSound]() { playSound(L"em8000_ball_side_spin_start"); } },
 		notify{ L"Spin_HitOn", 85.f, ballOn },
@@ -896,7 +863,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 		notify{ L"em8000_ball_side_spin_end", 0.f, [playSound]() { playSound(L"em8000_ball_side_spin_end"); } },
 		notify{ L"Spin_HitOff", 0.f, ballOff },
 	});
-	// 0703-0705 / 0720-0722 seq: the gun's wind-up and wind-down (the shots are timed by StateEm8000_Gun).
 	m_Model->Add_AnimNotify(ETOI(anim::SPIN_FIRE_START), {
 		notify{ L"em8000_blade_dash_atk_start", 12.f, [playSound]() { playSound(L"em8000_blade_dash_atk_start"); } },
 		notify{ L"em8000_hover_turn_start", 71.f, [playSound]() { playSound(L"em8000_hover_turn_start"); } },
@@ -912,8 +878,6 @@ HRESULT Em8000Body::Ready_AnimationNotify()
 		notify{ L"em8000_step_move", 31.f, [playSound]() { playSound(L"em8000_step_move"); } },
 		notify{ L"em8000_body_move_02", 71.f, [playSound]() { playSound(L"em8000_body_move_02"); } },
 	});
-	// 0700 seq: the laser flag goes up at 80. The beam charges for 0.8 s (48 frames) and so fires as 0701's full turn
-	// begins; 0700's own last 22 degrees of turn, which 0701 starts over from, never show in the beam.
 	m_Model->Add_AnimNotify(ETOI(anim::LASER_START), {
 		notify{ L"em8000_blade_dash_atk_start", 12.f, [playSound]() { playSound(L"em8000_blade_dash_atk_start"); } },
 		notify{ L"em8000_hover_turn_start", 71.f, [playSound]() { playSound(L"em8000_hover_turn_start"); } },

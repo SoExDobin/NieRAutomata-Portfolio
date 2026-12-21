@@ -3,9 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Summoned under the ceiling (Em3000::Summon_Puppets): the puppet hangs there a moment, then falls with its rubble holding
-// 0001's first frame until its feet reach the floor, and 0001 drops it the last 8 m (lands at frame 17) and it stands up
-// into the attack.
 class CLIENT_DLL StateEm3004_Fall final : public StateEm3004
 {
 public:
@@ -22,7 +19,7 @@ private:
 
 private:
 	Bool m_Dropping{ false };
-	Bool m_HasFloor{ false };	// found below the spawn on the first update (the state starts before it is placed)
+	Bool m_HasFloor{ false };
 	Float m_FloorY{};
 	Float m_FallSpeed{};
 	Float m_HangTime{};

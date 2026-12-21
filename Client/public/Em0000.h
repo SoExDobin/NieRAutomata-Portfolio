@@ -10,10 +10,6 @@ NS_BEGIN(Client)
 class Em0000Body;
 class Em0010Movement;
 
-/* Small stubby machine (em0000 family; Level 4 wears the amusement-park em0003 mesh in its place). Melee only: a punch up close, an
-   arm swing that lunges in, and a diving body tackle from further out. Moves with Em0010Movement like Em0010.
-   Variants of the family (Emb001) wear another body, set their part prefix and reach before Initialize, and pick their
-   own attacks. */
 class CLIENT_DLL Em0000 : public Monster
 {
 public:
@@ -59,7 +55,6 @@ protected:
 	Shared<SphereCollider> m_PhysicalZone{ nullptr };
 
 public:
-	// Clip index = position in the sorted em000f.dat .mot list (Models/em0000/Animations, preset em0000_Gameplay).
 	enum class EM0000_STATE
 	{
 		IDLE = 0,			// 0x0000
@@ -85,16 +80,14 @@ public:
 		TACKLE_SLIDE = 68,	// 0x0521 belly slide, 6 m in 10 frames
 		TACKLE_GETUP = 69,	// 0x0522
 		// Emb001 (golden rabbit statue)
-		WAKE = 2,			// 0x0003 lowers the trumpet after a fanfare and squares up (emb001 battle start)
+		WAKE = 2,
 		TRUMPET_START = 81,	// 0x05b0 raises the trumpet to the mouth
-		STATUE_POSE = 82,	// 0x05b1 trumpet at the mouth: the statue's held pose and the trumpet attack's blowing loop
+		STATUE_POSE = 82,
 		TRUMPET_END = 83,	// 0x05b2 lowers it
 		// Level 4 park visitor (passive em0003)
-		PAPER_THROW = 97,	// 0xe060 throws a fistful of paper confetti twice (em000f.eff 200, texture 125)
+		PAPER_THROW = 97,
 	};
 
-	// Distances the AI attacks from (m, at the body's own size): up close once the target is in front within melee, and a
-	// roll every second for the far attack between farMin and farMax.
 	struct ATTACK_REACH
 	{
 		Float melee;
@@ -104,18 +97,14 @@ public:
 	};
 
 public:
-	// The first clip of the attack picked for this distance (Em0000: punch or lunging swing up close, the tackle further).
 	virtual EM0000_STATE Choose_Attack(Float distance) const;
-	// The reach in world metres: a body scaled up in the scene (Emb001) reaches as much further.
 	ATTACK_REACH Get_AttackReach() const;
 	// A statue holds its pose and ignores the player until it wakes (Emb001).
 	virtual Bool Is_Dormant() const { return false; }
 	// The clip it runs at the player in (Em0000 dashes; Emb001 lumbers).
 	virtual EM0000_STATE Get_ChaseClip() const { return EM0000_STATE::DASH; }
-	// The body's playback rate on top of its size cadence (Em0000Body::Update); Emb001 speeds its attacks up.
 	virtual Float Get_AnimationRate() const { return 1.f; }
 	const Shared<Em0000Body>& Get_Body() const { return m_MainBody; }
-	// Child keys are this prefix + Body / Sight / LeftArm / RightArm / Torso / HpBar; the body prototype is <prefix>Body.
 	const wstring& Get_PartPrefix() const { return m_PartPrefix; }
 
 protected:

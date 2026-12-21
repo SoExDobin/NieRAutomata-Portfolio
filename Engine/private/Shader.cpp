@@ -21,8 +21,6 @@ HRESULT Shader::Initialize_Prototype(const tChar* shaderFilePath, const D3D11_IN
     hlslFlag |= D3DCOMPILE_OPTIMIZATION_LEVEL1;
 #endif
 
-    /* A silent failure here used to surface much later as a null dereference inside
-       Bind_Matrix, with nothing in the log. Always name the shader and the HRESULT. */
     if (const HRESULT compiled = D3DX11CompileEffectFromFile(
         shaderFilePath, nullptr, D3D_COMPILE_STANDARD_FILE_INCLUDE, hlslFlag,
         0, m_Device.Get(), m_Effect.GetAddressOf(), nullptr); FAILED(compiled))
@@ -42,6 +40,7 @@ HRESULT Shader::Initialize_Prototype(const tChar* shaderFilePath, const D3D11_IN
             return E_FAIL;
         m_NumPasses = techniqueDesc.Passes;
         auto passIndices = make_shared<unordered_map<string, uint32>>();
+        passIndices->reserve(m_NumPasses);
         m_InputLayouts.reserve(m_NumPasses);
 
         for (uint32 i = 0; i < m_NumPasses; ++i) 
@@ -64,7 +63,7 @@ HRESULT Shader::Initialize_Prototype(const tChar* shaderFilePath, const D3D11_IN
                 return E_FAIL;
             }
 
-            if (FAILED(m_Device->CreateInputLayout(
+            if (nullptr != passDesc.pIAInputSignature && FAILED(m_Device->CreateInputLayout(
             elements, numElements, passDesc.pIAInputSignature,
             passDesc.IAInputSignatureSize, inputLayout.GetAddressOf())))
             {
@@ -134,15 +133,14 @@ void Shader::On_Destroy() {
 }
 
 HRESULT Shader::Begin(uint32 passIndex) {
-    if (!m_Effect || passIndex >= m_NumPasses || passIndex >= m_InputLayouts.size() ||
-        nullptr == m_InputLayouts[passIndex])
+    if (!m_Effect || passIndex >= m_NumPasses || passIndex >= m_InputLayouts.size())
       return E_INVALIDARG;
 
-    // Effects11 leaves a stage the pass does not name as it was, so a particle pass's GS would stick to later draws.
     m_Context->GSSetShader(nullptr, nullptr, 0);
     if (FAILED(m_Effect->GetTechniqueByIndex(0)->GetPassByIndex(passIndex)->Apply(0, m_Context.Get())))
         return E_FAIL;
-    m_Context->IASetInputLayout(m_InputLayouts[passIndex].Get());
+    if (m_InputLayouts[passIndex])
+        m_Context->IASetInputLayout(m_InputLayouts[passIndex].Get());
 
     return S_OK;
 }
@@ -226,6 +224,15 @@ HRESULT Shader::Bind_SRV(const Char *constantName, const ComPtr<ID3D11ShaderReso
     if (nullptr == srvVariable) return E_INVALIDARG;
 
     return srvVariable->SetResource(srv.Get());
+}
+
+HRESULT Shader::Bind_UAV(const Char* constantName, const ComPtr<ID3D11UnorderedAccessView>& uav)
+{
+    if (!m_Effect || nullptr == constantName) return E_INVALIDARG;
+    ID3DX11EffectUnorderedAccessViewVariable* uavVariable = m_Effect->GetVariableByName(constantName)->AsUnorderedAccessView();
+    if (!uavVariable->IsValid()) return E_INVALIDARG;
+
+    return uavVariable->SetUnorderedAccessView(uav.Get());
 }
 
 HRESULT Shader::Bind_Matrix(const Char *constantName, const Float4x4 *matrix) 
@@ -348,7 +355,6 @@ HRESULT Shader::Update_CBuffer(ConstantBuffer type, const void* data, size_t siz
         return E_FAIL;
 
     memcpy(mapped.pData, data, dataSize);
-    // SkeletalMesh keeps every vertex palette index below the uploaded count, so the bone palette tail is never read.
     if (dataSize < size && ConstantBuffer::Skeletal != type)
         memset(static_cast<uint8*>(mapped.pData) + dataSize, 0, size - dataSize);
     m_Context->Unmap(m_AllocatedConstantBuffers[index].Get(), 0);

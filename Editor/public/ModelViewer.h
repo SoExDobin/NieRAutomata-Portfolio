@@ -10,10 +10,8 @@ NS_BEGIN(Editor)
 class ModelViewer final : public EditorObject
 {
 public:
-	// Diffuse/Normal/Material are the pass outputs (PS_GBUFFER_OUT order); Lit shades them with a headlight.
 	enum class PreviewBuffer : int32 { Diffuse, Normal, Material, Lit, END };
 	static constexpr uint32 PreviewGBufferCount = static_cast<uint32>(PreviewBuffer::Lit);
-	// How an image is drawn: RGB ignores alpha so G-buffer/albedo alpha cannot hide the picture.
 	enum class ImageChannel : int32 { RGB, R, G, B, A, RGBA, END };
 
 public:
@@ -51,7 +49,6 @@ private:
 	Float Compute_PreviewDistance(const BoundingBox& bounds, Float aspect) const;
 	void Reset_PreviewView();
 	void Handle_KeyInput();
-	// Clips live in AnimationPreset documents, not the .model; "<ModelTag>_*.json" is picked when a model is selected.
 	void Select_AnimationPreset();
 	void Apply_AnimationPreset();
 	void Load_MaterialDraft();
@@ -64,7 +61,6 @@ private:
 private:
 	wstring m_SelectedModelTag = L"";
 	int32 m_SelectedAnimIndex = -1;
-	// Plays the selected clip on the previewed prototype model; clones copy their own clips, so placed objects are unaffected.
 	Bool m_IsPlaying{ true };
 	Float m_PlaySpeed{ 1.f };
 	filesystem::path m_SelectedPresetPath;
@@ -76,7 +72,6 @@ private:
 	Engine::MODEL_MATERIAL_SETTINGS m_MaterialDraft{};
 	Bool m_HasMaterialDraft{ false };
 	string m_MaterialStatus{};
-	// Live preview: the draft is prepared from a temp file and applied to the model without saving.
 	Bool m_LiveDraftPreview{ true };
 	string m_AppliedDraftDump{};
 	string m_DraftPreviewStatus{};
@@ -95,7 +90,6 @@ private:
 	ComPtr<ID3D11PixelShader> m_LitPixelShader;
 	ComPtr<ID3D11Buffer> m_LitConstants;
 	Bool m_LitShaderTried{ false };
-	// Orbit camera around the (pre-transformed) model bounds. Pan is in camera right/up world units.
 	Float m_PreviewYaw{};
 	Float m_PreviewPitch{ 0.1f };
 	Float m_PreviewZoom{ 1.f };
@@ -103,7 +97,6 @@ private:
 	Float m_PreviewHeightInline{ 520.f };
 	Bool m_PreviewPoppedOut{ false };
 	Bool m_ColumnsInitialized{ false };
-	// Material texture slot thumbnails keyed by resource path; null marks a path that did not load.
 	map<string, ComPtr<ID3D11ShaderResourceView>> m_TexturePreviews;
 	Float m_ThumbnailSize{ 128.f };
 	// Resource-relative paths of Models/<tag>/Textures files for the "Pick Texture" combo.
@@ -112,7 +105,6 @@ private:
 	string m_InspectTextureSlot{};
 	ImageChannel m_InspectChannel{ ImageChannel::RGB };
 	Bool m_ShowTextureViewer{ false };
-	// ImGui pixel shaders that swizzle one channel to grey (index = ImageChannel, RGBA uses ImGui's own).
 	ComPtr<ID3D11PixelShader> m_ChannelShaders[ETOI(ImageChannel::RGBA)];
 	Bool m_ChannelShadersTried{ false };
 

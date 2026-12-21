@@ -8,7 +8,6 @@ RasterizerState RS_Default
     FrontCounterClockwise = false;
 };
 
-// Deferred point lights: the full-screen quad clipped to the light's screen rectangle (Light::Render sets it).
 RasterizerState RS_Scissor
 {
     FillMode = Solid;
@@ -32,12 +31,6 @@ RasterizerState RS_CullNone
     FrontCounterClockwise = false;
 };
 
-// ShadowCompatible passes (cascaded shadow map depth). Two-sided like the map passes. The slope-scaled
-// bias keeps lit surfaces from shadowing themselves (acne); no depth clip, so a caster in front of the
-// light's near plane is pressed onto it (depth 0) instead of being cut away. Bias values are tuned in S5.
-// No constant DepthBias: the baked static map (D16 over the whole level) shares this pass, and there 1000
-// units pushed casters about 20 m away from the light, so trees and bushes cast nothing. The compare bias
-// and normal offset in Node_CascadeShadow / Node_BakedShadow keep surfaces from shadowing themselves.
 RasterizerState RS_ShadowDepth
 {
     FillMode = Solid;
@@ -62,7 +55,6 @@ DepthStencilState DSS_None
     DepthWriteMask = Zero;
 };
 
-// Depth test without depth write: decals and overlays drawn on top of already written geometry.
 DepthStencilState DSS_TestNoWrite
 {
     DepthEnable = true;
@@ -88,8 +80,6 @@ BlendState BS_AlphaBlend
     BlendOpAlpha = Add;
 };
 
-// Both MRT_LIGHT targets add (shade and specular): a point light drawn after the sun must not replace the
-// sun's specular in RT_SPECULAR (metal hair, lit only by specular, turned black inside a lamp's range).
 BlendState BS_Additive
 {
     BlendEnable[0] = true;
@@ -102,8 +92,6 @@ BlendState BS_Additive
     BlendOpAlpha = Add;
 };
 
-// Premultiplied alpha (forward BLEND passes such as water): the shader already multiplied what covers the
-// background by alpha and adds reflections on top; the background keeps 1 - alpha. The target alpha stays 1.
 BlendState BS_PremultipliedAlpha
 {
     BlendEnable[0] = true;
@@ -115,9 +103,6 @@ BlendState BS_PremultipliedAlpha
     BlendOpAlpha = Add;
 };
 
-// G-buffer overlay: multiplies RT_DIFFUSE (target 0) by the source color and leaves
-// RT_NORMAL, RT_MATERIAL and RT_DEPTH (targets 1-3) untouched through a zero write mask.
-// Effects11 always sets IndependentBlendEnable (EffectNonRuntime.cpp, SBlendBlock), so [i] states apply per target.
 BlendState BS_GBufferMultiply
 {
     BlendEnable[0] = true;
@@ -133,9 +118,6 @@ BlendState BS_GBufferMultiply
     RenderTargetWriteMask[3] = 0x00;
 };
 
-// G-buffer decal (Node_WriteGBufferAlphaBlend): RT_DIFFUSE, RT_NORMAL and RT_MATERIAL (targets 0-2) blend
-// over the surface below by the source alpha and keep their destination alpha; RT_DEPTH (target 3) is
-// write-masked so the surface below keeps its depth.
 BlendState BS_GBufferAlphaBlend
 {
     BlendEnable[0] = true;
@@ -181,7 +163,6 @@ sampler LinearClampSampler = sampler_state
     AddressW = Clamp;
 };
 
-// Depth reads: interpolating depth makes up depths that do not exist at edges, so read it point sampled.
 sampler PointClampSampler = sampler_state
 {
     Filter = MIN_MAG_MIP_POINT;

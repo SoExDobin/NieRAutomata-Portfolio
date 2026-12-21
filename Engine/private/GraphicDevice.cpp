@@ -4,7 +4,6 @@
 #include <dxgi1_6.h>
 
 namespace {
-// 모든 실행의 프레임 상한(75 FPS). 노트북 GPU는 144에서 계속 100%로 돌다 열 제한에 걸리므로 낮춘다. tearing Present는 주사율에 묶이지 않으므로 직접 간격을 맞춘다.
 constexpr std::chrono::nanoseconds FramePeriod{1'000'000'000 / 75};
 } // namespace
 
@@ -20,8 +19,6 @@ HRESULT GraphicDevice::Initialize(const ENGINE_DESC &engineDesc) {
   flag |= D3D11_CREATE_DEVICE_DEBUG;
 #endif
 
-  // 내장·외장 GPU가 함께 있으면 기본 어댑터가 내장 GPU로 잡히므로 고성능 GPU를
-  // 고른다. 찾지 못하면 기본 어댑터를 쓴다.
   ComPtr<IDXGIAdapter1> adapter;
   ComPtr<IDXGIFactory6> factory;
   if (SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(factory.GetAddressOf()))))
@@ -255,8 +252,6 @@ GraphicDevice::Get_OffscreenSRV(uint32 screenIndex) {
 HRESULT GraphicDevice::Ready_SwapChain(HWND hWnd, WINMODE isWindowed,
                                        uint32 winSizeX, uint32 winSizeY) {
 #ifdef _DEBUG
-  // Keep debug sessions in a normal desktop window so Visual Studio can take
-  // focus immediately when the native debugger breaks on an exception.
   isWindowed = WINMODE::WIN;
 #endif
 

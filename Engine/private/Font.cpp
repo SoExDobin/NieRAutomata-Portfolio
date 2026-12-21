@@ -17,7 +17,6 @@ HRESULT Font::Initialize(void* arg) { return Object::Initialize(arg); }
 
 namespace
 {
-	// How far SpriteFont moves on after a character: its offset, its cell and the gap it leaves.
 	Float Get_Advance(const SpriteFont& font, tChar character)
 	{
 		const SpriteFont::Glyph* glyph = font.FindGlyph(character);

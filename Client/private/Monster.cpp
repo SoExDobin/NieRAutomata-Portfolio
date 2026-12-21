@@ -89,7 +89,6 @@ void Monster::OnCollisionEnter(const Shared<Collider>& ownCollider, const Shared
 
 void Monster::OnCollisionStay(const Shared<Collider>& ownCollider, const Shared<Collider>& targetCollider)
 {
-	// A static monster stands its ground; the player is pushed out of it instead (Pl0000::OnCollisionStay).
 	if (Is_Static()) return;
 
 	auto target = targetCollider->Get_Owner();

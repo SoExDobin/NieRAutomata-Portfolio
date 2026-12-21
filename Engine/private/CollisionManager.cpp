@@ -60,10 +60,12 @@ void CollisionManager::Remove_Collider(const Shared<Collider>& collider, Physics
 
 void CollisionManager::Update_Collision(PhysicsManager& physics)
 {
-	/* 판정 전에 참여하는 콜라이더의 도형을 모두 이번 프레임 모양으로 맞춘다.
-	   비활성 콜라이더의 도형은 지난 자세로 남지만 아래 루프가 지금처럼 걸러낸다. */
 	m_IndexByShape.clear();
 	m_IndexByCollider.clear();
+	// 콜라이더 수만큼 버킷을 잡아 등록이 늘어난 프레임에도 채우는 도중 재해시하지 않게 한다(clear는 버킷을 남긴다).
+	m_QueryShapes.reserve(m_Colliders.size());
+	m_IndexByShape.reserve(m_Colliders.size());
+	m_IndexByCollider.reserve(m_Colliders.size());
 	for (size_t i = 0; i < m_Colliders.size(); ++i)
 	{
 		const auto& collider = m_Colliders[i];
@@ -96,9 +98,6 @@ void CollisionManager::Update_Collision(PhysicsManager& physics)
 		auto srcOwner = srcCol->Get_Owner();
 		if (!srcOwner || srcOwner->Is_Destroy() || !srcOwner->Is_Active()) continue;
 
-		/* 상대 후보는 둘뿐이다. PhysX가 이번에 겹친다고 한 콜라이더(Enter/Stay)와 지난 프레임까지
-		   겹쳐 있던 콜라이더(Exit). 나머지는 콜백이 없으므로 보지 않는다. 쌍은 한 번만 다루도록
-		   뒤 순번(j > i)만 남기고, 콜백 순서가 예전과 같도록 순번대로 정렬한다. */
 		m_HitIndices.clear();
 		if (const auto shape = m_QueryShapes.find(srcCol.get()); shape != m_QueryShapes.end() && 0 != shape->second)
 		{

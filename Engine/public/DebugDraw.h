@@ -1,12 +1,3 @@
-//--------------------------------------------------------------------------------------
-// File: DebugDraw.h
-//
-// Helpers for drawing various debug shapes using PrimitiveBatch
-//
-// Copyright (c) Microsoft Corporation. All rights reserved.
-// Licensed under the MIT License.
-//-------------------------------------------------------------------------------------
-
 #pragma once
 
 #include "Engine_Define.h"

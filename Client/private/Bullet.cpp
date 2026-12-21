@@ -16,10 +16,7 @@
 
 namespace
 {
-	// Frames per second of the blue lightning around a ball that can be cut down (Effect_Bullet 5..10 in turn).
 	constexpr Float LightningRate = 12.f;
-	// WAVE: rise speed, bob frequency (rad/s; quicker on request, 2026-10-24) and height of the bob. The bob starts
-	// upward, so a ball fired at floor level never dips under it.
 	constexpr Float WaveRise = 0.5f;
 	constexpr Float WaveFrequency = 16.f;
 	constexpr Float WaveAmplitude = 0.5f;
@@ -35,7 +32,6 @@ namespace
 	constexpr Float RicochetFar = 50.f;
 	constexpr Float ArcBurstNear = 10.f;
 	constexpr Float ArcBurstFar = 80.f;
-	// ARC: the burst glitches the screen (Game::Start_ScreenGlitch), weaker than a hit on the player. Tuned on screen.
 	constexpr Float ArcBurstGlitch = 0.35f;
 	constexpr Float ArcBurstGlitchTime = 0.2f;
 }
@@ -136,7 +132,6 @@ void Bullet::Update(Float timeDelta)
 		}
 		break;
 	}
-	// The map's collision (COL) stops every bullet along this frame's flight; a lobbed shell bursts on it as on the floor.
 	Vector3 travel = position - previous;
 	const Float step = travel.Length();
 	Vector3 hit{};
@@ -159,15 +154,9 @@ void Bullet::Late_Update(Float timeDelta)
 
 HRESULT Bullet::Render()
 {
-	// Only the leader is in the render group; it draws every bullet's batch (Submit_RenderGroup).
 	if (FAILED(Bind_ShaderResources()))
 		return E_FAIL;
 
-	// Effect_Bullet (coreeff): 0 = 001/11 the ball's disc and rim, 1 = 001/9 the Pod shot's core,
-	// 3 = 009/1 the ball's fiery mottle, 4 = 009/0 the unbreakable ball's curls, 5..10 = 036/0..5 the blue lightning.
-	// Bullets at the player that can be cut down are salmon-orange mottled balls with a pale rim, wrapped in flickering
-	// blue lightning; the ones that can't are dark with a thick hot-pink rim and pink curls inside. The player's own
-	// (Pod) are white-hot cores with no halo. Each bullet's age (instance params.x) drives its patterns.
 	const auto draw = [this](const BATCH& batch, const char* pass, const Vector4& color, const Vector4* glow, uint32 image,
 		const char* secondMap, uint32 secondImage)
 	{
@@ -197,8 +186,6 @@ HRESULT Bullet::Render()
 	{
 		if (batch.instances.empty())
 			continue;
-		// Back to front from this View's camera, so a near ball blends over the far ones behind it whatever order the
-		// bullets submitted in (the trumpet's newest, furthest orb was drawn last, over the near ones).
 		std::sort(batch.instances.begin(), batch.instances.end(), [&eye](const INSTANCE_DATA& a, const INSTANCE_DATA& b)
 			{ return Vector3::DistanceSquared(a.world.Translation(), eye) > Vector3::DistanceSquared(b.world.Translation(), eye); });
 		HRESULT result = S_OK;
@@ -225,10 +212,6 @@ HRESULT Bullet::Render()
 
 void Bullet::Submit_RenderGroup()
 {
-	/* Submit runs once a frame and Render once per View, so the batches are filled here and drawn by the leader.
-	   A frame starts at the first submit after the leader drew, or when there is no leader (expired, disabled), or
-	   when the leader submits again without having drawn (paused: Submit repeats without a draw), so the batches
-	   never grow past one frame's bullets. The frame counter is not used: it stops while editing and paused. */
 	const Shared<GameObject> leader = s_Leader.lock();
 	if (s_Drawn || !leader || leader.get() == this)
 	{
@@ -239,8 +222,6 @@ void Bullet::Submit_RenderGroup()
 		}
 		s_Drawn = false;
 		s_Leader = shared_from_this();
-		// Lit by itself. Drawn after the screen grade like LaserEffect: the fog and volumetric haze measure the opaque depth
-		// behind the sprite (bullets write none), so in BLEND they would fade a near bullet like the far wall.
 		GAME_INSTANCE->Add_RenderGroup(RENDERGROUP::WORLDUI, shared_from_this());
 	}
 
@@ -282,7 +263,6 @@ void Bullet::OnCollisionEnter(const Shared<Collider>& ownCollider, const Shared<
 {
 	auto target = targetCollider->Get_Owner();
 	if (!target) return;
-	// Destroy is deferred, so a bullet touching two colliders in one frame (Em3000's two spheres) must still hit once.
 	if (m_IsSpent) return;
 
 	if (target->Get_LayerMask().Get_Layer() == Get_LayerMask().Get_Layer())
@@ -369,7 +349,6 @@ void Bullet::Ricochet(const Shared<Collider>& surface)
 
 HRESULT Bullet::Ready_Components()
 {
-	// Bullets draw in instanced batches (Render): Shader_VtxMesh_Effect.hlsl with the per-instance input.
 	Shader::SHADER_DESC shaderDesc{ L"VTX_Mesh_Instance_Effect", VTXMESH_INSTANCE::Elements, VTXMESH_INSTANCE::numElements };
 	m_Shader = Add_Component<Shader>(ETOI(LEVEL::STATIC), &shaderDesc);
 	if (nullptr == m_Shader)

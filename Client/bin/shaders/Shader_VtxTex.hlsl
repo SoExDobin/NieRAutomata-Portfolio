@@ -1,4 +1,5 @@
 #include "EngineShaderDefine.hlsli"
+#include "EngineShaderNoise.hlsli"
 
 float4x4 g_WorldMatrix;
 float4x4 g_ViewMatrix;
@@ -50,11 +51,6 @@ float4 PS_LoadingLogo(VS_OUT input) : SV_TARGET0
     return float4(rgb, alpha) * g_RGBA;
 }
 
-float TitleGlitchHash(float2 p)
-{
-    return frac(sin(dot(p, float2(12.9898f, 78.233f))) * 43758.5453f);
-}
-
 float4 PS_TitleIntro(VS_OUT input) : SV_TARGET0
 {
     const float strength = g_TitleIntro.y;
@@ -63,10 +59,10 @@ float4 PS_TitleIntro(VS_OUT input) : SV_TARGET0
 
     const float tick = floor(g_TitleIntro.x * 24.f);
     const float band = floor(input.texcoord.y * 144.f);
-    const float tear = step(1.f - 0.5f * strength, TitleGlitchHash(float2(band, tick)));
+    const float tear = step(1.f - 0.5f * strength, Node_Hash21(float2(band, tick)));
     float2 uv = input.texcoord;
-    uv.x += (TitleGlitchHash(float2(tick, band)) * 2.f - 1.f) * 0.03f * strength * tear;
-    const float2 split = float2(0.006f * strength * (0.5f + TitleGlitchHash(float2(tick, -1.f))), 0.f);
+    uv.x += (Node_Hash21(float2(tick, band)) * 2.f - 1.f) * 0.03f * strength * tear;
+    const float2 split = float2(0.006f * strength * (0.5f + Node_Hash21(float2(tick, -1.f))), 0.f);
     const float4 centre = g_Texture.Sample(LinearClampSampler, uv);
     const float4 red = g_Texture.Sample(LinearClampSampler, uv + split);
     const float4 blue = g_Texture.Sample(LinearClampSampler, uv - split);

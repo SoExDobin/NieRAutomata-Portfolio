@@ -38,13 +38,10 @@ namespace
 		}
 	}
 
-	// Only values that differ from MaterialParameters defaults, so documents authored before the
-	// parameters existed round-trip byte for byte and a preset shows just what it changes.
 	nlohmann::json To_ParametersJson(const Engine::MaterialParameters& value)
 	{
 		const Engine::MaterialParameters defaults{};
 		nlohmann::json out = nlohmann::json::object();
-		// 6 decimals: 0.2f is written as 0.2 instead of 0.20000000298..., and reads back as the same float.
 		auto readable = [](Float v) { return std::round(static_cast<double>(v) * 1e6) / 1e6; };
 		auto vector4 = [&](const char* key, const Engine::Vector4& current, const Engine::Vector4& base) {
 			if (current != base) out[key] = { readable(current.x), readable(current.y), readable(current.z), readable(current.w) };
@@ -119,8 +116,6 @@ namespace
 		return model->Is_Skeletal() ? Engine::VTXANIMMESH::Tag : Engine::VTXMESH::Tag;
 	}
 
-	// The shader whose passes and slots the materials use: the preset "shaderTag" (vertex tag + file variant,
-	// e.g. VTX_Animation_Mesh_Weapon) or the model's default vertex shader.
 	Shared<Engine::Shader> MaterialShader(const Shared<Engine::Model>& model, const string& shaderTag = {})
 	{
 		if (!model) return nullptr;
@@ -128,7 +123,6 @@ namespace
 			shaderTag.empty() ? DefaultShaderTag(model).c_str() : Helper::To_wString(shaderTag).c_str());
 	}
 
-	// "shaderTag" of a settings file before it is loaded, so the load validates against the right shader.
 	string Read_ShaderTag(const filesystem::path& settingsPath)
 	{
 		try
@@ -144,7 +138,6 @@ namespace
 		}
 	}
 
-	// Typed or pasted paths: drop surrounding spaces/quotes and use '/' (the engine rejects '\').
 	void Normalize_TexturePath(string& value)
 	{
 		std::ranges::replace(value, '\\', '/');
@@ -167,7 +160,6 @@ namespace
 		return {};
 	}
 
-	// First slot that would make Prepare fail, as "material / slot: reason"; empty when all are usable.
 	string Find_DraftTextureProblem(const Engine::MODEL_MATERIAL_SETTINGS& draft)
 	{
 		for (const Engine::MODEL_MATERIAL_SETTING& setting : draft.materials)
@@ -217,7 +209,6 @@ namespace
 		return S_OK;
 	}
 
-	// ImGui DX11 backend vertex output; the pixel shader replaces ImGui's to show one channel opaque.
 	constexpr char ChannelShaderSource[] = R"(
 struct PS_INPUT { float4 pos : SV_POSITION; float4 col : COLOR0; float2 uv : TEXCOORD0; };
 sampler sampler0;
@@ -228,9 +219,6 @@ float4 main(PS_INPUT input) : SV_Target
     return float4(color.CHANNEL, 1.f);
 })";
 
-	// Preview "Lit": the deferred lighting nodes (Node_SpecularGGX, Node_EnvironmentSpecular,
-	// Node_CombineLighting) with the DirectionalLight defaults (color 1, ambient 0.2) and a camera headlight,
-	// so the preview shows what DeferredShader will. Normal alpha 0 marks background.
 	constexpr char LitShaderSource[] = R"(
 #include "EngineShaderMaterial.hlsli"
 Texture2D g_PreviewDiffuse : register(t0);
@@ -266,7 +254,6 @@ float4 PS_Main(VS_OUT input) : SV_Target
     return float4(saturate(Node_CombineLighting(albedo, material.r, material.b, shade, specular)), 1.f);
 })";
 
-	// ImDrawList callback: UserCallbackData is the ID3D11PixelShader to use until ResetRenderState.
 	void Set_ImGuiPixelShader(const ImDrawList*, const ImDrawCmd* command)
 	{
 		GAME_INSTANCE->Get_Context()->PSSetShader(static_cast<ID3D11PixelShader*>(command->UserCallbackData), nullptr, 0);
@@ -313,7 +300,6 @@ void ModelViewer::Render(Bool isResize)
 
 		ImGui::NextColumn();
 		
-		// Right: the preview stays above the tabs so clips and materials are checked against the same view.
 		View_PreviewPanel();
 		if (ImGui::BeginTabBar("ModelViewerTabs"))
 		{
@@ -473,7 +459,6 @@ void ModelViewer::Generate_MaterialDraft()
 			return;
 		}
 
-		// Only slots the model shader declares; the Converter also reports OPACITY etc. that no pass samples.
 		const auto shader = MaterialShader(m_pSelectedModel);
 		Engine::MODEL_MATERIAL_SETTINGS draft;
 		draft.modelTag = Helper::To_String(m_pSelectedModel->Get_ModelTag());
@@ -616,14 +601,12 @@ void ModelViewer::Apply_DraftPreview(Bool force)
 	if (!force && dump == m_AppliedDraftDump)
 		return;
 	m_AppliedDraftDump = dump;
-	// A slot just added or a half-typed path would only make Prepare log errors; wait for a usable path.
 	if (const string problem = Find_DraftTextureProblem(m_MaterialDraft); !problem.empty())
 	{
 		m_DraftPreviewStatus = "Preview waits for a valid texture path. " + problem;
 		return;
 	}
 
-	// Prepare validates from a file, so the unsaved draft goes through a temp file outside ProjectSetting.
 	std::error_code errorCode;
 	const filesystem::path temporary = filesystem::temp_directory_path(errorCode) /
 		(L"NieR_ModelViewer_" + m_pSelectedModel->Get_ModelTag() + L"_preview.json");
@@ -743,7 +726,6 @@ void ModelViewer::View_MaterialSettings()
 		ImGui::Text("No model selected.");
 		return;
 	}
-	// Edits are applied once the widget is released, so a drag does not reload textures every frame.
 	if (m_LiveDraftPreview && !ImGui::IsAnyItemActive())
 		Apply_DraftPreview(false);
 
@@ -757,7 +739,6 @@ void ModelViewer::View_MaterialSettings()
 	ImGui::TextWrapped("Model: %s", m_pSelectedModel->Get_ModelResourcePath().c_str());
 	if (m_HasMaterialDraft)
 	{
-		// Shaders of the model's vertex layout: the default file and its variants (Shader_VtxAnimMesh_Weapon.hlsl).
 		const wstring& vertexTag = DefaultShaderTag(m_pSelectedModel);
 		const string current = m_MaterialDraft.shaderTag.empty()
 			? Helper::To_String(vertexTag) + " (default)" : m_MaterialDraft.shaderTag;
@@ -887,7 +868,6 @@ void ModelViewer::View_MaterialSettings()
 					const Float thumbnailSize = m_ThumbnailSize;
 					if (thumbnail)
 					{
-						// RGB ignores alpha: NieR albedo/mask alpha would otherwise make the picture look faded or empty.
 						if (ImGui::InvisibleButton("##thumbnail", ImVec2(thumbnailSize, thumbnailSize)))
 						{
 							m_InspectTexturePath = setting.textures[textureIndex].resourcePath;
@@ -976,7 +956,6 @@ void ModelViewer::View_MaterialSettings()
 					++textureIndex;
 				}
 
-				// Offer exactly the texture slots the model shader declares and the material does not use yet.
 				if (ImGui::BeginCombo("Add Slot", "Select a shader texture slot"))
 				{
 					if (shader)
@@ -1039,7 +1018,6 @@ HRESULT ModelViewer::Create_PreviewTargets(uint32 width, uint32 height)
 	return S_OK;
 }
 
-// Distance that fits the bounds as seen from the current orbit angle (box projected on the view axes).
 Float ModelViewer::Compute_PreviewDistance(const BoundingBox& bounds, Float aspect) const
 {
 	const Float yawSin = std::abs(std::sin(m_PreviewYaw)), yawCos = std::abs(std::cos(m_PreviewYaw));
@@ -1066,7 +1044,6 @@ HRESULT ModelViewer::Shade_Preview(const Engine::Vector3& toLight, const Engine:
 		desc.Usage = D3D11_USAGE_DYNAMIC;
 		desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 		desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-		// The source name puts the includes next to the engine hlsli copies in the working directory's shaders/.
 		if (FAILED(D3DCompile(LitShaderSource, sizeof(LitShaderSource) - 1, "shaders/ModelViewerLit.hlsl", nullptr,
 				D3D_COMPILE_STANDARD_FILE_INCLUDE, "VS_Main", "vs_5_0", 0, 0, vsCode.GetAddressOf(), errors.ReleaseAndGetAddressOf())) ||
 			FAILED(D3DCompile(LitShaderSource, sizeof(LitShaderSource) - 1, "shaders/ModelViewerLit.hlsl", nullptr,
@@ -1131,9 +1108,6 @@ HRESULT ModelViewer::Preview_Model(const Shared<Engine::Model>& model,
 		m_PreviewModel = model;
 	}
 
-	// Frame what the draw actually produces. Skinned vertices stay in bind space and get the ModelSettings
-	// pre-transform (pl0000: scale 0.01, yaw 180) and the current animation pose through the bones, so
-	// framing the raw vertex positions put the camera 100x too far away or aimed at empty space.
 	BoundingBox bounds;
 	if (!model->Compute_PosedBounds(bounds, meshIndex)) return E_FAIL;
 	const Vector3 center = bounds.Center;
@@ -1160,7 +1134,6 @@ HRESULT ModelViewer::Preview_Model(const Shared<Engine::Model>& model,
 	const D3D11_VIEWPORT viewport{ 0.f, 0.f, static_cast<Float>(width), static_cast<Float>(height), 0.f, 1.f };
 	context->RSSetViewports(1, &viewport);
 
-	// Orbit camera around the bounds; yaw 0 sits on the -Z side looking along +Z like the old fixed camera.
 	const Vector3 direction(std::sin(m_PreviewYaw) * std::cos(m_PreviewPitch), std::sin(m_PreviewPitch),
 		-std::cos(m_PreviewYaw) * std::cos(m_PreviewPitch));
 	Vector3 rightAxis(-direction.z, 0.f, direction.x);
@@ -1184,8 +1157,6 @@ HRESULT ModelViewer::Preview_Model(const Shared<Engine::Model>& model,
 	else if (FAILED(m_PreviewShader->Bind_Matrix(ViewMatrix, &view)) ||
 		FAILED(m_PreviewShader->Bind_Matrix(ProjMatrix, &projection))) result = E_FAIL;
 	if (FAILED(m_PreviewShader->Bind_Matrix(WorldMatrix, &world))) result = E_FAIL;
-	/* Decal meshes blend over the opaque ones, so they draw last as in the Renderer's DECAL group. BLEND meshes
-	   (water) light themselves from the scene's light, shadow and depth, which the preview does not have. */
 	for (const Bool decals : { false, true })
 		for (uint32 i = 0; SUCCEEDED(result) && i < model->Get_NumMeshes(); ++i)
 		{

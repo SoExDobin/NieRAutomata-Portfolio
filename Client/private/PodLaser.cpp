@@ -18,7 +18,6 @@ namespace
 	constexpr Float HoldEnd = 0.5f;
 	constexpr Float ThinEnd = 0.9f;
 	constexpr Float BeamLifetime = 1.1f;
-	// Monsters are hit only while the beam is first drawn: a single shot, not a sustained beam.
 	constexpr Float HitWindow = 0.12f;
 	constexpr Float BeamWidth = 0.7f;
 	constexpr Float MaxRange = 50.f;
@@ -73,7 +72,6 @@ void PodLaser::Fire(const Vector3& origin, const Vector3& direction)
 	m_Collider->Set_Active(true);
 	GAME_INSTANCE->PlaySoundFX(L"wp3000_lazer_shot", SOUNDCHANNEL::CHANNEL_15, 0.4f);
 
-	// Only world collision explodes at the end of the beam; monsters explode where they are hit.
 	if (hitWorld)
 		Play_Impact(m_End);
 }
@@ -161,7 +159,6 @@ HRESULT PodLaser::Render()
 
 void PodLaser::Submit_RenderGroup()
 {
-	// After the map's transparent pass, like WeaponHalo; depth-tested against the opaque scene.
 	if (m_Age >= 0.f) GAME_INSTANCE->Add_RenderGroup(RENDERGROUP::WORLDUI, shared_from_this());
 }
 
@@ -186,8 +183,6 @@ void PodLaser::OnCollisionStay(const Shared<Collider>& ownCollider, const Shared
 	damageInfo.groggyWeight = 100;
 	damageInfo.knockbackForce = 2.f;
 	damageInfo.blowAway = true;
-	// The surface point facing the Pod, where the beam goes in. The beam point nearest the collider's centre lies inside
-	// a big body (Em3000's skirt), where the burst would be hidden.
 	damageInfo.hitPosition = targetCollider->ClosestPoint(m_Start);
 	// Sparks bounce back along the beam.
 	damageInfo.hitRotation = Quaternion::FromToRotation(Vector3::UnitY, -axis);

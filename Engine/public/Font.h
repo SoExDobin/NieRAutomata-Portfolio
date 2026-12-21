@@ -16,10 +16,7 @@ public:
 	HRESULT Initialize(void* arg) override;
 
 public:
-	// position is the top-left of the text; scale multiplies the sheet's size and spacing (in sheet pixels) widens the
-	// gap after every character.
 	void Draw(const tChar* text, const Vector2& position, const Color& color, Float scale = 1.f, Float spacing = 0.f);
-	// x: the drawn width at scale 1; y: the middle of a capital letter below the top-left, for centring a line.
 	Vector2 Measure(const tChar* text, Float spacing = 0.f) const;
 
 private:

@@ -45,8 +45,6 @@ void Hierarchy::Render(Bool isResize) {
         }
     }
 
-    // ── 드래그-드롭 수신 영역 ────────────────────────────────────────────
-    // Hierarchy 창 전체 영역에 대해 드롭 수신 시도
     ImGui::Dummy(ImGui::GetContentRegionAvail());
     if (ImGui::BeginDragDropTarget())
     {

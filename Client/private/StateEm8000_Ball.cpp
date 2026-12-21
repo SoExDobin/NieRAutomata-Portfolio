@@ -141,7 +141,6 @@ void StateEm8000_Ball::Update_Dash()
 	}
 	else if (m_Clip == ANIM::BALL_DASH_LOOP)
 	{
-		// The roll back curves round onto the player as it sets off; with the player under the ball it keeps on straight.
 		Follow_RootMotion(m_Returning && m_Elapsed < ReturnSteerTime && Get_DistanceToTarget() >= NearTarget);
 		if (Is_Finished(ANIM::BALL_DASH_LOOP))
 		{
@@ -151,8 +150,6 @@ void StateEm8000_Ball::Update_Dash()
 	}
 	else if (m_Clip == ANIM::BALL_DASH_TURN)
 	{
-		// The U-turn is the clip's own (its root turns 172 degrees about the ball); the boss takes it over at the end so
-		// the roll back starts from the turned pose, then steers on to the player.
 		Follow_RootMotion(false);
 		if (Is_Finished(ANIM::BALL_DASH_TURN))
 		{
@@ -202,8 +199,6 @@ void StateEm8000_Ball::Update_Press()
 	}
 	else if (frame < PressLandFrame)
 	{
-		// In the air it heads for where the player is now: each frame covers its share of the way left, so it comes
-		// down on them however far they were or wherever they ran.
 		const Float left = (std::max)((PressLandFrame - frame) * PressRootSpeed, PressRootSpeed);
 		// isMove keeps the travel going where a slope lets go of the ground for a moment.
 		data.isMove = true;
@@ -217,8 +212,6 @@ void StateEm8000_Ball::Update_Press()
 		data.canRotation = false;
 	m_Movement.lock()->Set_MovementData(data);
 
-	// Higher than the clip by BallPressLift along the clip's own rise and fall (its ball climbs 10 m as 1 - u^3 about the
-	// top at 60, u = |frame - 60| / 30), so it still leaves and meets the floor where the clip does.
 	const Float u = fabsf(frame - PressTopFrame) / PressAirHalf;
 	m_Body.lock()->Set_Lift(u < 1.f ? m_Owner.lock()->Get_BallPressLift() * (1.f - u * u * u) : 0.f);
 

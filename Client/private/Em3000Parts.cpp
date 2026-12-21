@@ -80,10 +80,8 @@ void Em3000Parts::Late_Update(Float timeDelta)
 	// The pieces keep the pose they died in.
 	if (m_Shatter.Is_Running())
 		return;
-	// Back to the bind pose first: last frame's swing is still in the bones (the part has no clip to re-pose them).
 	m_Model->Update_ModelAnimation(timeDelta);
 	Update_PartWorldMatrix();
-	// The colliders are on the boss's body bones (head, shoulders, arms), which share this part's transform.
 	m_SoftBody->Simulate(m_Model, m_CombinedWorldMatrix, timeDelta, m_ParentModel.lock(), m_Transform->Get_WorldMatrix());
 }
 
@@ -101,8 +99,6 @@ void Em3000Parts::Update_PartWorldMatrix()
 {
 	m_Transform->Update_WorldMatrix();
 	if (const Shared<Model> parentModel = m_ParentModel.lock())
-		// The part has no animation and is drawn in its bind pose, whose root lies on the parent bone's bind pose. Taking the
-		// root back to the origin and onto the parent bone as it is posed now carries the whole part with that bone.
 		Update_CombineWorldMatrix(m_Model->Get_BoneMatrix(m_RootBoneIndex).Invert()
 			* parentModel->Get_BoneMatrix(m_ParentBoneIndex) * m_Transform->Get_WorldMatrix());
 	else
@@ -137,7 +133,6 @@ HRESULT Em3000Parts::Render()
 		}
 		if (FAILED(m_Model->BindAndBeginMaterial(m_Shader, i)))
 			return E_FAIL;
-		// Same material textures, re-begun with the burning pixel shader or the part-scatter vertex shader.
 		if (burning && FAILED(m_Shader->Begin("Burn")))
 			return E_FAIL;
 		if (shattering)

@@ -13,8 +13,6 @@
 
 namespace
 {
-	// The ground under a drawn point is looked for from a little above the spawner down to a few meters below it,
-	// so a point over a lower street, a cliff or a roof above is a miss rather than a monster on the wrong floor.
 	constexpr Float GroundProbeAbove = 3.f;
 	constexpr Float GroundProbeBelow = 6.f;
 	constexpr uint32 TriesPerMonster = 30;
@@ -81,7 +79,6 @@ void MonsterSpawner::Update(Float timeDelta)
 	if (!m_Enabled || m_Monsters.empty())
 		return;
 
-	// Spawning adds roots to the level ObjectManager is iterating, so it waits for the frame's event pass.
 	const Weak<MonsterSpawner> weakThis = static_pointer_cast<MonsterSpawner>(shared_from_this());
 	GAME_INSTANCE->Add_Instance_Event(Get_LevelIndex(),
 		L"MonsterSpawner_" + std::to_wstring(Get_RuntimeObjectId()), [weakThis]()
@@ -104,7 +101,6 @@ void MonsterSpawner::Spawn()
 	uint32 failed = 0;
 	uint32 inView = 0;
 
-	// A cued wave hunts the player at once instead of waiting to be seen (the movement collider's owner, Pl0000).
 	Shared<GameObject> player;
 	if (m_Cue >= 0)
 		for (const auto& [id, object] : GAME_INSTANCE->Get_GameObjects(levelIndex))
@@ -129,8 +125,6 @@ void MonsterSpawner::Spawn()
 
 		for (uint32 index = 0; index < entry.count; ++index)
 		{
-			// Uniform over the disc; a point needs ground near the spawner's height and room from the others.
-			// OutOfView also wants it off screen; if every try is in view, the last roomy one is used anyway.
 			Bool found = false;
 			Vector3 point{};
 			Vector3 fallback{};
@@ -204,7 +198,6 @@ void MonsterSpawner::Spawn()
 
 Bool MonsterSpawner::Is_InView(const Vector3& point)
 {
-	// The monster's chest projected into the 1920x1080 canvas, with a margin so one at the very edge counts as seen.
 	constexpr Float Margin = 120.f;
 	Vector2 canvas{};
 	return WorldUIObject::To_Canvas(point + Vector3{ 0.f, 1.f, 0.f }, canvas) &&

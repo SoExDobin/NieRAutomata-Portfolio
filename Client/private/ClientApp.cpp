@@ -99,7 +99,6 @@ HRESULT ClientApp::Ready_InitialObject()
 	if (!textUiPrototype || FAILED(GAME_INSTANCE->Add_TypePrototype(
 		ETOI(LEVEL::STATIC), textUiPrototype)))
 		return E_FAIL;
-	// Engine GameObjects get no automatic prototype; the HUD builds its pieces from these (HpBarWorldUI, BossAlert).
 	const auto& staticPrototypes = GAME_INSTANCE->Get_Prototypes(ETOI(LEVEL::STATIC));
 	if (!staticPrototypes.contains(L"UIPanel"))
 	{

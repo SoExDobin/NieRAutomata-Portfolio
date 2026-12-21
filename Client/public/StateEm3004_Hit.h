@@ -3,7 +3,6 @@
 
 NS_BEGIN(Client)
 
-// A heavy hit (sword, pod laser) jerks the puppet on its strings (000f) and starts its attack over.
 class CLIENT_DLL StateEm3004_Hit final : public StateEm3004
 {
 public:

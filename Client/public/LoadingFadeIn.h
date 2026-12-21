@@ -1,7 +1,6 @@
 #pragma once
 #include "UIImage.h"
 NS_BEGIN(Client)
-// One image plays both directions; retain the registered type for existing editor documents.
 class CLIENT_DLL LoadingFadeIn : public UIImage {
 public:
     struct FADE_IN_DESC : UI_DESC { Float fadeSpeed{0.25f}; };

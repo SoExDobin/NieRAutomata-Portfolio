@@ -3,9 +3,6 @@
 
 NS_BEGIN(Client)
 
-/* 0190: it collapses while blasts go off at bones all over the body, ends in one big blast at its centre, and the wreck
-   stays where it fell (the boss is not removed). The ball first unfolds back onto its legs (0541, blasting already) and
-   then collapses the same way (on request, 2026-10-24). */
 class CLIENT_DLL StateEm8000_Dead final : public StateEm8000
 {
 public:

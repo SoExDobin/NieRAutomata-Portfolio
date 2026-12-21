@@ -3,8 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Phase 1 pause between attacks: turns to the player, then melee when close, otherwise a ranged pattern or now and then
-// the blade mixer.
 class CLIENT_DLL StateEm3000_Idle final : public StateEm3000
 {
 public:

@@ -54,10 +54,6 @@ public: /* Frame-safe structural mutations */
   void Queue_Spawn(const wstring& prototypeTag, uint32 levelIndex, ObjectGuid parentGuid = {},
 	  size_t targetIndex = numeric_limits<size_t>::max(),
 	  optional<Vector3> spawnPosition = nullopt);
-	/* Instantiates the Prefab document named prefabName (its file stem) as a new root. openForEdit makes it that
-	   Prefab's edit copy instead: it keeps the document's name, Inspector applies it back to the document, and the
-	   level is not saved while it exists. Only the level the document was saved in opens it, because another level
-	   may load stand-in models (ModelSettings "replaces") whose tags would be written into the document. */
 	void Queue_SpawnPrefab(const wstring& prefabName, uint32 levelIndex,
 	  optional<Vector3> spawnPosition = nullopt, Bool openForEdit = false);
 	void Queue_Duplicate(ObjectGuid targetGuid, uint32 levelIndex);
@@ -85,8 +81,6 @@ public: /* Prefab edit copies (Asset Browser double-click) */
 
 public:
     Shared<EditorCamera> Get_EditorCamera() const { return m_EditorCamera; }
-    /* View/Proj the Scene View image was rendered with this frame. The shared pipeline is
-       rebound to the in-game camera afterwards, so gizmo and picking must use these. */
     const Matrix& Get_SceneViewMatrix() const { return m_SceneViewMatrix; }
     const Matrix& Get_SceneProjMatrix() const { return m_SceneProjMatrix; }
     Shared<Engine::Camera> Get_InGameCamera() const { return m_InGameCamera; }
@@ -229,7 +223,6 @@ private:
     vector<MUTATION_COMMAND> m_PendingMutations;
 	vector<HISTORY_ENTRY> m_UndoHistory;
 	vector<HISTORY_ENTRY> m_RedoHistory;
-	// Edit-copy root -> its Prefab. Entries outlive a Close so Undo brings the copy back as an edit copy.
 	vector<pair<ObjectGuid, PrefabGuid>> m_PrefabEdits;
     Shared<EditorCamera> m_EditorCamera{nullptr};
     Matrix m_SceneViewMatrix{};

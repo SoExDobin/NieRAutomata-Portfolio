@@ -16,9 +16,6 @@ class Entity;
 class CLIENT_DLL Bullet final : public Projectile
 {
 public:
-    // STRAIGHT flies along direction; WAVE (Em3000 danmak 1) also bobs and rises slowly;
-    // ARC (Em3000 howitzer) is lobbed under gravity and bursts when it comes down to groundY;
-    // RISE (Em3000 rising barrage) climbs ever faster as it flies out.
     enum class FLIGHT : uint8 { STRAIGHT, WAVE, ARC, RISE };
 
     typedef struct tagBulletDesc : public PROJECTILE_DESC
@@ -44,9 +41,6 @@ public:
 public:
     Bool Is_Permanent() const { return m_Desc.isPermanent; }
     wstring Get_TargetLayerName() const { return m_Desc.targetLayer; }
-    // The bosses' volleys (Em3000, Em8000; on request, 2026-10-22): `count` copies of `desc` turned about the up axis
-    // evenly over `spread` radians, centred on desc.direction; a whole turn (XM_2PI) is a ring with desc.direction first
-    // and no doubled shot. Each sets off `reach` out from desc.initialPosition along its own way.
     static void Fire_Spread(const BULLET_DESC& desc, uint32 count, Float spread, Float reach, uint32 levelIndex);
 
 public:
@@ -65,15 +59,13 @@ public:
 private:
     HRESULT Ready_Components();
     HRESULT Bind_ShaderResources();
-    // Glances off `surface` (Em3000's skirt): bounces away harmless with a ping and a spark that bends the screen around
-    // it, and flies on to the end of its range.
     void Ricochet(const Shared<Collider>& surface);
 
 private:
     BULLET_DESC                 m_Desc{};
     Entity::DAMAGE_INFO	        m_DamageInfo{};
     Float                       m_TravelDistance{};
-    Float                       m_Age{};                // seconds since fired, from a random start; drives the patterns
+    Float                       m_Age{};
     Float                       m_FlightTime{};
     Vector3                     m_Velocity{};
     Bool                        m_IsSpent{ false };     // it has hit or glanced off something and hits nothing more
@@ -84,10 +76,6 @@ private:
     Shared<Texture>             m_Texture{ nullptr };
 
 private:
-    /* Bullets are drawn in batches, one instanced draw per kind (Model::Set_Instances): the bullets gather their world
-       matrix and age (params.x) in Submit_RenderGroup, once a frame, and one leader (the first bullet to submit after the
-       last draw) is the only one in RENDERGROUP::WORLDUI and draws every batch in each View's Render. Owned by the class,
-       for the level: the batches are refilled every frame and the leader is dropped when it is disabled or destroyed. */
     enum class BATCH_KIND : uint8 { POD, SOLID, BALL, LIGHTNING };
     struct BATCH_KEY
     {
@@ -98,12 +86,12 @@ private:
     };
     struct BATCH
     {
-        Weak<Model> model;      // the model of the batch's first bullet this frame (any bullet of that resourceTag)
+        Weak<Model> model;
         vector<INSTANCE_DATA> instances;
     };
     static map<BATCH_KEY, BATCH> s_Batches;
     static Weak<GameObject> s_Leader;
-    static Bool s_Drawn;        // the leader drew since the last submit: the next submit starts a new frame
+    static Bool s_Drawn;
     void Add_ToBatch(BATCH_KIND kind, uint32 image, const INSTANCE_DATA& instance);
 
 public:

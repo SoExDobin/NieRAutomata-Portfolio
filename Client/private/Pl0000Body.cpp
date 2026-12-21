@@ -98,7 +98,6 @@ HRESULT Pl0000Body::Render()
 	uint32 materialIndex{};
 	for (uint32 i = 0; i < numMeshes; ++i)
 	{
-		// Broken* are the damaged outfit (self-destruct / death) that replaces Skirt* and Feather in place; not used yet.
 		if (SUCCEEDED(m_Model->Get_MeshMaterialInfo(i, meshName, materialIndex)) && meshName.starts_with("Broken"))
 			continue;
 
@@ -115,7 +114,6 @@ HRESULT Pl0000Body::Render()
 
 void Pl0000Body::Submit_RenderGroup()
 {
-	// Also runs in edit mode, where Late_Update does not: keep the mesh on the owner's transform.
 	m_Transform->Update_WorldMatrix();
 	Update_CombineWorldMatrix(*m_Transform->Get_WorldMatrixPtr());
 	if (Is_Active())
@@ -192,8 +190,6 @@ HRESULT Pl0000Body::Ready_Components()
 	if (nullptr == m_Shader)
 		return E_FAIL;
 
-	// The City of Ruins (Level 3) plays 2B; the amusement park stage (Level 4) plays A2 (pl0100).
-	// A2 is exported with 2B's skeleton names and root node "pl0000", so the 2B animations and root motion apply.
 	Model::MODEL_DESC modelDesc{ Get_LevelIndex() == ETOI(LEVEL::AMUSEMENT_PARK) ? L"pl0100" : L"pl0000" };
 	m_Model = Add_Component<Model>(ETOI(LEVEL::STATIC), &modelDesc);
 	if (nullptr == m_Model)
@@ -290,8 +286,6 @@ HRESULT Pl0000Body::Ready_AnimationNotify()
 	using state = Pl0000::PL0000_STATE;
 	using notify = AnimationTracker::ANIMATION_NOTIFY;
 
-	// 원작 SeTrack 사운드: 발소리(pl0000_step_*), 음성(_vo_), 옷 스침·점프·착지 등.
-	// Foot contacts are queued until movement finishes; locomotion selects water or dry variants. Evade/charge stays in each State.
 	auto playStep = [this](const tChar* tag) { m_PendingFootsteps.emplace_back(tag); };
 	auto playFoley = [](const tChar* tag) { GAME_INSTANCE->PlaySoundFX(tag, SOUNDCHANNEL::CHANNEL_30, 0.25f); };
 	// Level 4는 A2(pl0100)다: 같은 음성 이벤트의 A2 목소리(pl0100_vo_*)를 낸다.

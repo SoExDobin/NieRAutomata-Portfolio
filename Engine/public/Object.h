@@ -16,7 +16,6 @@ public:
 
 public:
 	RuntimeTypeId Get_RuntimeTypeId() const { return m_RuntimeTypeId; }
-	// Registered is-a without dynamic_cast: the registered type and its bases, assigned with the identity.
 	template <typename T>
 	Bool Is_A() const {
 		constexpr RuntimeTypeId runtimeTypeId = Make_RuntimeTypeId<T>();
@@ -61,7 +60,6 @@ private:
 		const Shared<const vector<RuntimeTypeId>>& typeAncestors);
 };
 
-// dynamic_pointer_cast through the registered hierarchy (Unreal's Cast<T>). Debug checks it against C++.
 template <typename T, typename U> requires is_base_of_v<Object, T> && is_base_of_v<Object, U>
 Shared<T> Cast(const Shared<U>& object)
 {

@@ -30,8 +30,6 @@ constexpr size_t MaxHistoryEntries = 64;
 HRESULT Write_EditorProperty(Object& target, std::string_view propertyName,
 	const ReflectionValue& value)
 {
-	// Serialization stages the snapshot until Post_Load. Live editing must apply it
-	// now, including Undo/Redo, and return the actual validation/load result.
 	if (auto* model = dynamic_cast<Model*>(&target); model && propertyName == "AnimationPreset")
 	{
 		const auto* preset = value.Try_Get<AnimationPresetSnapshot>();
@@ -144,7 +142,6 @@ wstring Make_UniqueName(const Shared<GameObject>& object, uint32 levelIndex)
     }
 }
 
-// The registered Prefab document whose file stem is name (the tag spawners and drops use).
 PrefabGuid Find_PrefabDocument(const wstring& name)
 {
 	for (const auto& [prefabGuid, path] : GAME_INSTANCE->Get_PrefabDocuments())
@@ -268,7 +265,6 @@ void EditorManager::Set_State(EDITOR_STATE state)
     {
         GAME_INSTANCE->Set_InputEnabled(false);
         GAME_INSTANCE->Set_MouseLock(false);
-        // Play moves the editor camera along with the game camera (Render); Stop returns it to where editing left it.
         if (m_EditorCamera && m_State == EDITOR_STATE::STOP)
             m_EditorCamera->Hold_EditPose();
         else if (m_EditorCamera && state == EDITOR_STATE::STOP)
@@ -1120,8 +1116,6 @@ HRESULT EditorManager::Render(Bool IsResetView) {
             if (camera && camera != m_EditorCamera) { m_InGameCamera = camera; break; }
     }
 
-    /* One view (Scene View). Play draws it through the game camera and the editor camera follows that camera; Stop and
-       Pause draw it through the editor camera, so a pause looks around from where the game was. */
     const auto renderViews = [&]() -> HRESULT
     {
         if (FAILED(GAME_INSTANCE->Begin_RenderOffScreen(0))) return E_FAIL;

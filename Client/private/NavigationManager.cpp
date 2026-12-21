@@ -28,12 +28,4 @@ vector<Shared<Navigation>> NavigationManager::Get_LinkedNodeNavigations(const ws
 
 void NavigationManager::Mapping_NavigationTable()
 {
-	// TODO : 이거 누수 코드임 DestroyInstance하셈
-	//Navigation::NAVIGATION_DESC desc{  };
-	//m_NavMapping[L"CityOfRuinEntry"].push_back(
-	//	static_pointer_cast<Navigation>(GAME_INSTANCE->Instantiate<Navigation>(L"CityOfRuinBridge", ETOI(LEVEL::STATIC), &desc))
-	//);
-	//m_NavMapping[L"CityOfRuinBridge"].push_back(
-	//	static_pointer_cast<Navigation>(GAME_INSTANCE->Instantiate<Navigation>(L"CityOfRuinEntry", ETOI(LEVEL::STATIC), &desc))
-	//);
 }

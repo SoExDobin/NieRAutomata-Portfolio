@@ -3,10 +3,6 @@
 
 NS_BEGIN(Client)
 
-// Death: the boss screams (1550, its notifies shout and howl em3000_runaway_howl), cries as the shout dies away, and the
-// moment the howl ends one big blast at the chest, with her death cry, breaks the body and the head chains (em3001) into
-// their bones' pieces, which land, slide to a stop and dissolve (BoneShatter); its movement capsule goes. The hit boxes are off from the start
-// (Em3000::OnDeath). The boss object is never removed.
 class CLIENT_DLL StateEm3000_Dead final : public StateEm3000
 {
 public:

@@ -15,11 +15,6 @@
 
 namespace
 {
-	// One cut of the opening in the boss's frame up on the stage (x right, y up, z forward toward the player); the eye
-	// and the aim ease from the first value to the second over the cut, and an aim on the head is an offset from the head
-	// bone, so it follows the clip. In place of the original's opening movie (reference video 0:15~0:24): the ceiling
-	// tilt-down, the dark stage, the spots on the dress and its dolls, the face, all while the boss stands idle. The event
-	// camera takes over at EventTime.
 	const EmCutscene::SHOT Shots[]
 	{
 		{ 0.f, { 3.f, 2.f, 15.f }, { 3.f, 2.f, 14.f }, { 0.f, 26.f, 2.f }, { 0.f, 6.5f, 0.f }, 60.f, 60.f, false },
@@ -31,11 +26,6 @@ namespace
 	constexpr const tChar* EventCameraFile = L"ev0301_camera.json";	// next to em3000.model
 	constexpr Float WarningVolume = 0.6f;
 
-	/* ev0301's screen effects (reference video 0:25.6~0:34), in event frames. The boss throws out one arm and then the
-	   other with a shout (em3000_00_000's hand bones fly out from 168 and 248), each glitching the screen and sending one
-	   ripple out of its head. Then it throws out both (376) and roars until it lowers them (about 680): a ripple every
-	   RoarRippleEvery frames while the screen's colours stay split, as strong as the shake ev0301_VibSeq runs at that point
-	   (0.3 is its strongest). The event's ScrSeq is empty, so the look is tuned on screen against the reference. */
 	constexpr Float ThrustFrames[]{ 172.f, 252.f };
 	constexpr Float ThrustGlitch = 0.8f;
 	constexpr Float ThrustGlitchTime = 0.35f;
@@ -46,7 +36,6 @@ namespace
 	constexpr Float RoarRippleEvery = 24.f;
 	constexpr Float RoarRippleRadius = 12.f;
 	constexpr Float RoarColourSplit = 0.35f;
-	// Each roar ripple also glitches the screen a little, above the split so its bands show, as strong as the shake.
 	constexpr Float RoarGlitch = 0.5f;
 	constexpr Float RoarGlitchTime = 0.15f;
 	constexpr Float RippleTime = 0.9f;		// a ripple opens out over this long
@@ -140,7 +129,6 @@ void StateEm3000_Intro::Begin_Cutscene()
 	const Shared<Model> model = m_Body.lock()->Get_ModelComponent();
 	m_HeadBoneIndex = model->Get_BoneIndexByName("bone16");
 	m_Cutscene.Begin(owner, m_Stage, m_Forward, owner->Find_Child(L"Em3000HpBar"));
-	// The opera takes over from the park's music, which comes back once the boss breaks up (StateEm3000_Dead).
 	GAME_INSTANCE->FadeSound(Pl0000::LevelBgmChannel, 0.f, Pl0000::LevelBgmFadeOutTime);
 	m_HasEventCamera = m_Cutscene.Load_Track(filesystem::path(model->Get_ModelFilePath()).parent_path() / EventCameraFile);
 	if (m_HasEventCamera)
@@ -212,13 +200,10 @@ void StateEm3000_Intro::Begin_Hover()
 	owner->Light_StageSpots(m_Stage, m_Forward);
 	owner->Cast_StageSpots();
 	GAME_INSTANCE->PlaySoundFXOnce(L"em3000_spot_on", SOUNDCHANNEL::CHANNEL_26, WarningVolume);
-	// The WARNING plays core_warning and keeps the bar (shown by the cutscene's end) hidden until it lands in it.
 	BossAlert::Play(owner);
 	if (const auto client = ClientApp::GetInstance())
 		client->Get_UIManager()->Queue_Scenario(COMMUNICATION_CUE::EM3000_ENCOUNTER);
 
-	// The root motion, stretched over the distance, carries it forward and, flying, down off the stage's edge onto the
-	// floor as the clip does.
 	EmMovement::EM_MOVEMENT_DATA data{};
 	data.isMove = true;
 	data.canRotation = false;

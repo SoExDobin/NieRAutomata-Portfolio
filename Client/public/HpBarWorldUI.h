@@ -14,16 +14,9 @@ NS_BEGIN(Client)
 
 class Entity;
 
-/* The bar over a monster, as the reference draws it (1080p capture): the name, a thin line with a
-   dot past each end, the HP fill over a dark backing, a small square under each end and "Lv : n" between them. Its UI
-   rect is the fill (centred on the target's point WorldOffset above it, projected onto the 1920x1080 canvas); the rest
-   sits round it. The pieces are UIImage / TextUI children built on the first Late_Update, so they only exist while the
-   game runs: the scene documents keep the bar childless (and keep the Shader/Texture/VIBuffer it once drew with). */
 class CLIENT_DLL HpBarWorldUI final : public WorldUIObject
 {
 public:
-	// The reference's boss bar (236 px fill) measured round the fill's middle, in canvas pixels, y down; BossAlert lands
-	// its line and name on these.
 	static constexpr Float LineY = -16.f;			// the thin line over the fill
 	static constexpr Float LineHeight = 2.f;
 	static constexpr Float LineOverhang = 2.f;		// each side past the fill
@@ -31,7 +24,6 @@ public:
 	static constexpr Float LineDotSize = 6.f;
 	static constexpr Float NameY = -33.f;
 	static constexpr Float NameScale = 0.64f;
-	// Fully drawn up to FadeStartDistance from the camera, fading out to nothing at HideDistance and hidden past it.
 	static constexpr Float FadeStartDistance = 20.f;
 	static constexpr Float HideDistance = 50.f;
 
@@ -62,15 +54,12 @@ public:
 	HRESULT Set_TargetObjectGuid(ObjectGuid targetGuid);
 	Vector3 Get_WorldOffset() const { return m_WorldOffset; }
 	void Set_WorldOffset(const Vector3& worldOffset) { m_WorldOffset = worldOffset; }
-	// Inspector: the name over the bar (none drawn when empty) and the level under it (none at 0).
 	wstring Get_DisplayName() const { return m_DisplayName; }
 	void Set_DisplayName(const wstring& displayName) { m_DisplayName = displayName; }
 	int32 Get_Level() const { return m_Level; }
 	void Set_Level(int32 level) { m_Level = level; }
-	// Where the fill's middle falls on the 1920x1080 canvas now; false while the target is gone or behind the camera.
 	Bool Get_CanvasPosition(Vector2& outPosition);
 	Vector2 Get_BarSize() const { return m_BarSize; }
-	// How much of the bar shows at the target's distance from the camera (1 near, 0 at HideDistance and past it).
 	Float Get_DistanceAlpha();
 
 private:
@@ -84,7 +73,6 @@ private:
 	Vector3 m_WorldOffset = { 0.f, 0.f, 0.f };
 	wstring m_DisplayName{};
 	int32 m_Level{ 0 };
-	// The fill's size the owner asked for in its desc; the layout puts it back over whatever rect a scene saved.
 	Vector2 m_BarSize{ 200.f, 10.f };
 
 	Weak<UIPanel> m_Layout{};

@@ -54,8 +54,6 @@ HRESULT Animation::Initialize_Prototype(const MODEL_ANIMATION& modelAnimation)
 		m_Channels.push_back(channel);
 	}
 
-	// 채널의 본 번호는 로드 때 모델 본으로 재매핑된 값이라 이후 바뀌지 않는다.
-	// 같은 본을 가리키는 채널이 여럿이면 앞의 것을 쓴다.
 	int32 maxBoneIndex = -1;
 	for (const auto& channel : m_Channels)
 		maxBoneIndex = std::max(maxBoneIndex, channel->Get_BoneIndex());
@@ -106,8 +104,6 @@ const TRANSFORM_FRAME& Animation::Get_TransformVelocity(int32 boneIndex) const
 
 Bool Animation::Update_TransformationMatrix(Float timeDelta, const vector<Shared<Bone>>& bones, Bool isLoop, int32 rootNodeIndex)
 {
-	// Zero-duration clips are authored static poses (e.g. sheathed weapons).
-	// Sample their keys without fmod(0, 0) or skipping the pose on non-loop playback.
 	if (m_Duration <= 0.f)
 	{
 		m_CurrentTrackPosition = 0.f;
@@ -123,8 +119,6 @@ Bool Animation::Update_TransformationMatrix(Float timeDelta, const vector<Shared
 	{
 		if (false == isLoop)
 		{
-			/* 마지막 프레임에 고정한다. 끝 포즈로 한 번 더 평가해 끝까지 남은 루트 이동을 주고,
-			   그 뒤 프레임은 같은 위치라 루트 델타가 0이 된다. */
 			m_CurrentTrackPosition = m_Duration;
 			isFinished = true;
 		}
@@ -166,8 +160,6 @@ void Animation::Blend_TransformationMatrix(Float timeDelta, const Shared<Animati
 	}
 		
 
-	// Sparse clips do not share channel counts or array order. Match by the
-	// remapped model bone index; a missing channel holds the existing local pose.
 	for (uint32 boneIndex = 0; boneIndex < bones.size(); ++boneIndex)
 	{
 		const int32 current = boneIndex < m_ChannelIndexByBone.size() ? m_ChannelIndexByBone[boneIndex] : -1;

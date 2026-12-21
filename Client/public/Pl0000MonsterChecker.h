@@ -16,7 +16,6 @@ public:
 	~Pl0000MonsterChecker() override = default;
 
 public:
-	// The nearest live monster ahead along look (flattened) within maxDistance, skipping exclude.
 	Shared<GameObject> Get_ClosestTarget(Vector3 look, const Shared<GameObject>& exclude = nullptr, Float maxDistance = FLT_MAX);
 	// The air attack's own pick keeps the range the checker had before G lock-on was widened.
 	static constexpr Float AutoTargetRange = 12.5f;

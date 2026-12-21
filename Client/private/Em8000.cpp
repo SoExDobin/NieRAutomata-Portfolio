@@ -26,9 +26,6 @@
 
 namespace
 {
-	/* A sphere at modelCentre (model space, metres) as MonsterHitBox and MonsterAOE take it: its centre in the bone's own
-	   space and its radius there. Their sphere goes through the bone's matrix, which carries the model's import scale,
-	   so both are read off the bind pose instead of guessing the bone's axes and units. */
 	void To_BoneSpace(const Shared<Model>& model, int32 bone, const Vector3& modelCentre, Float radius,
 		Vector3& outOffset, Float& outRadius)
 	{
@@ -38,7 +35,6 @@ namespace
 		outRadius = scale > 1e-6f ? radius / scale : radius;
 	}
 
-	// The same for a box at modelCentre turned by modelOrientation (model space) with half extents in metres.
 	void To_BoneSpace(const Shared<Model>& model, int32 bone, const Vector3& modelCentre, const Quaternion& modelOrientation,
 		const Vector3& extents, Vector3& outOffset, Vector3& outRotation, Vector3& outExtents)
 	{
@@ -54,22 +50,14 @@ namespace
 		outExtents = scale.x > 1e-6f ? extents / scale.x : extents;
 	}
 
-	// The armour plates are 5 m long along the toe and lie on its bone; this sphere takes their hits.
 	constexpr Float ArmourRadius = 2.6f;
-	// The seq AttackTrack sizes are half extents (Shape 2, a box) or the radius (Shape 0, a sphere): read so, the blades'
-	// box (bone304 / bone560, 0600/0605/0610: 2 x 2 x 3 pushed 2 m out along the blade) runs from 1 m behind the bone to
-	// the 6 m blade's tip, as the blade meshes do in Blender at 0600 f100.
 	constexpr Float BladeReach = 2.f;
 	const Vector3 BladeExtents{ 2.f, 2.f, 3.f };
-	// 0500 AttackTrack f129-137: the body lands with a 9 x 4 x 5 box on bone3, over the body and the legs' spread.
 	const Vector3 PressExtents{ 9.f, 4.f, 5.f };
-	// 0520 AttackTrack f115-140: spheres on tail bones 162-174, on the tip (bone175, pushed 2 m on past it) and round the
-	// feet (bone1), in Em8000::NumTailSpheres order.
 	constexpr pair<const char*, Float> TailSpheres[Em8000::NumTailSpheres] = {
 		{ "bone162", 3.f }, { "bone165", 3.f }, { "bone168", 3.f }, { "bone171", 2.5f }, { "bone174", 2.2f },
 		{ "bone175", 1.6f }, { "bone1", 7.f } };
 	constexpr Float TailTipReach = 2.f;
-	// The ball's hits on bone3 (seq PartsNo 3): 0545-0548 and 054A f78-91 a sphere of 5.5, 054A's landing f91-94 one of 7.5.
 	constexpr Float BallRadius = 5.5f;
 	constexpr Float BallLandRadius = 7.5f;
 }
@@ -159,9 +147,6 @@ void Em8000::Late_Update(Float timeDelta)
 {
 	if (!m_BallForm)
 		return;
-	// The ball keeps the player out where it is (it jumps and rolls about its own centre), not round the feet. While it
-	// is out to hit, the hit throws the player back instead of the push shoving them aside first. Here, after the body's
-	// clip has run its notifies this frame, so the push is off on the frame the hit comes on.
 	Matrix world = *m_Transform->Get_WorldMatrixPtr();
 	world.Translation(m_MainBody->Get_BodyPosition() - Vector3::TransformNormal(m_PhysicalZone->Get_Offset(), world));
 	m_PhysicalZone->Update(world);
@@ -188,7 +173,6 @@ const TRANSFORM_FRAME& Em8000::Get_BodyModelTransform() const
 
 uint32 Em8000::Find_HitArmour(const Vector3& hitPosition) const
 {
-	// The hit point lies on (or inside) the sphere it struck; the plates' spheres overlap along a foot, so the nearest wins.
 	uint32 found = NumArmour;
 	Float nearest = ArmourRadius + 0.05f;
 	for (uint32 i = 0; i < NumArmour; ++i)
@@ -258,7 +242,6 @@ void Em8000::Break_Armour(uint32 index)
 
 void Em8000::OnDeath()
 {
-	// The wreck stays, so its push-out zone stays too and the player still cannot walk into it.
 	if (m_HpBarUI)
 		m_HpBarUI->Set_Active(false);
 	m_MainBody->End_Attacks();
@@ -293,7 +276,6 @@ void Em8000::OnCollisionExit(const Shared<Collider>& ownCollider, const Shared<C
 
 HRESULT Em8000::Ready_PartObjects()
 {
-	// Scene documents list factory children in Add_Child order, so new children go after the existing ones.
 	PartObject::PARTOBJECT_DESC bodyDesc{};
 	if (FAILED(Add_Child(Get_LevelIndex(), L"Em8000Body", L"Em8000Body", &bodyDesc)))
 		return E_FAIL;
@@ -310,7 +292,6 @@ HRESULT Em8000::Ready_PartObjects()
 	if (FAILED(Add_Child(Get_LevelIndex(), L"MonsterSight", L"Em8000Sight", &sightDesc)))
 		return E_FAIL;
 
-	// The two blades, switched on in the scissors' and the slam's attack windows by Em8000Body notifies.
 	DAMAGE_INFO bladeAttack{};
 	bladeAttack.attacker = shared_from_this();
 	bladeAttack.attackType = ATK_TYPE::HEAVY;
@@ -350,8 +331,6 @@ HRESULT Em8000::Ready_PartObjects()
 	if (FAILED(Add_Child(Get_LevelIndex(), L"EmLaser", L"EmLaser", &laserDesc)))
 		return E_FAIL;
 
-	// One sphere on each plate of armour; it reaches the boss through the Monster layer like the body, and
-	// Find_HitArmour tells which plate a hit landed on.
 	for (uint32 i = 0; i < NumArmour; ++i)
 	{
 		MonsterHitBox::MONSTER_HITBOX_DESC armourDesc{};
@@ -413,7 +392,6 @@ HRESULT Em8000::Ready_PartObjects()
 			return E_FAIL;
 	}
 
-	// The ball rolling, landing and spinning into the player: spheres round the body's centre.
 	DAMAGE_INFO ballAttack = pressAttack;
 	ballAttack.damage = 40.f;
 	for (const auto& [tag, radius] : { pair{ L"Em8000BallAoe", BallRadius }, pair{ L"Em8000BallLandAoe", BallLandRadius } })
@@ -427,8 +405,6 @@ HRESULT Em8000::Ready_PartObjects()
 			return E_FAIL;
 	}
 
-	// The tail slammed down ahead (0530): a box on the root, whose turn in the clip it follows. Ahead is the way the eye
-	// looks from the body in the bind pose, along the model's Z.
 	{
 		Vector3 ahead = bonePosition("bone16") - bonePosition("bone3");
 		ahead.y = 0.f;
@@ -491,7 +467,6 @@ HRESULT Em8000::Ready_Components()
 	if (nullptr == m_PhysicalZone)
 		return E_FAIL;
 
-	// It waits hanging on the building beside the arena and jumps in when the player comes (StateEm8000_Intro).
 	Change_State(EM8000_STATE::INTRO);
 
 	return S_OK;

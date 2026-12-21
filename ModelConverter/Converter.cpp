@@ -56,7 +56,6 @@ Bool Tool::Converter::ReadAssetFile(const wstring& path)
 	ReadBoneData(m_AiScene->mRootNode, -1);
 	ReadMeshData();
 	ReadMaterialData();
-	// After the materials: a mesh drawn with the shadow material is classified by its material name.
 	ClassifyMeshRoles();
 	ApplySourceMaterialTextures(path);
 	ReadAnimation();
@@ -184,9 +183,6 @@ Bool Tool::Converter::ExportModel(const wstring& outPath)
 		}
 	}
 
-	/* One .model per occupied role so the engine can apply render, LOD, collision and
-	   placement data independently. A source file that only ever produces one role
-	   (an LOD-only map, a collision-only export) simply writes that one file. */
 	uint32 writtenRoles = 0;
 	for (uint32 role = 0; role < static_cast<uint32>(NIER_FBX_ROLE::Count); ++role)
 	{
@@ -361,8 +357,6 @@ void Tool::Converter::ReadMeshData()
 					vtxMesh.texcoord = Vector2{ aiTexcoord.x, aiTexcoord.y };
 				}
 
-				// MODEL_VERSION 3: second UV set (NieR UVMap2) and vertex color (NieR "Col", PBS10 layer weights).
-				// Without them the second UV repeats the first and the color is white.
 				vtxMesh.texcoord1 = vtxMesh.texcoord;
 				if (aiMesh->HasTextureCoords(1)) {
 					auto aiTexcoord = aiMesh->mTextureCoords[1][j];
@@ -460,8 +454,6 @@ void Converter::ReadAnimation()
 		anim->rootTotalRotation = Vector4{ 0.f, 0.f, 0.f, 1.f };
 		
 
-		// --- 루트 모션 추출 로직 수정 ---
-		// 1. 애니메이션 채널들 중 계층 구조상 가장 최상위에 있는 본을 '루트 모션 본'으로 간주합니다.
 		aiNodeAnim* rootMotionChannel = nullptr;
 		int32 minParentIndex = 100000; // 부모 인덱스가 작을수록 최상위에 가까움 (-1이 최상위)
 
@@ -499,7 +491,6 @@ void Converter::ReadAnimation()
 				anim->rootTotalRotation = Vector4(deltaRot.x, deltaRot.y, deltaRot.z, deltaRot.w);
 			}
 
-			// std::cout << "[RootMotion Found] Bone: " << rootMotionChannel->mNodeName.C_Str() << " (ParentIdx: " << minParentIndex << ")\n";
 		}
 		// -------------------------
 
@@ -867,8 +858,6 @@ Bool Tool::Converter::WriteJsonFile(const wstring& path)
 		root["meshes"].push_back(meshJson);
 	}
 
-	// 5. Converter/reference material inspection. This is authoring evidence only;
-	// runtime .model loading never reads this JSON or the optional materials.json.
 	json inspection;
 	inspection["converterMaterialCount"] = m_Material.size();
 	inspection["meshCount"] = m_Meshes.size();

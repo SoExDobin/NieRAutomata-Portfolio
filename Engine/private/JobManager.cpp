@@ -93,7 +93,6 @@ HRESULT JobManager::Parallel_For(uint32 count, const std::function<HRESULT(uint3
 	if (!job)
 		return E_INVALIDARG;
 
-	// Shared with the helper tasks, which may start after this call has returned and must then find no work.
 	struct PARALLEL_STATE
 	{
 		std::function<HRESULT(uint32)> job;

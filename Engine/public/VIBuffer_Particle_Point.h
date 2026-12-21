@@ -24,8 +24,6 @@ public:
 	HRESULT Initialize(void* arg) override;
 	HRESULT Bind_Resources() override;
 	HRESULT Render() override;
-	// Draws only the first numInstances points (at most what the buffer holds): a pass that places each point itself
-	// from its SV_InstanceID draws as many as it needs out of one buffer.
 	HRESULT Render(uint32 numInstances);
 
 public:

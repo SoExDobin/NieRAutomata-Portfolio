@@ -30,7 +30,6 @@ HRESULT StateA2_AttackGround::Initialize()
 		ETOI(wp::LIGHT_GROUND4),
 	};
 
-	// The original pl0000_0200~0203 seq: the next hit is taken from flag 1, a move cuts the swing from flag 2.
 	m_CanComboProgress.emplace(ETOI(pl::HEAVY_LIGHT_GROUND1), 47.f / 370.f); m_CanExitProgress.emplace(ETOI(pl::HEAVY_LIGHT_GROUND1), 62.f / 370.f);
 	m_CanComboProgress.emplace(ETOI(pl::HEAVY_LIGHT_GROUND2), 62.f / 333.f); m_CanExitProgress.emplace(ETOI(pl::HEAVY_LIGHT_GROUND2), 73.f / 333.f);
 	m_CanComboProgress.emplace(ETOI(pl::HEAVY_LIGHT_GROUND3), 77.f / 481.f); m_CanExitProgress.emplace(ETOI(pl::HEAVY_LIGHT_GROUND3), 90.f / 481.f);
@@ -41,7 +40,6 @@ HRESULT StateA2_AttackGround::Initialize()
 
 void StateA2_AttackGround::Update(Float timeDelta)
 {
-	// Like the dodge, the jump leaves a swing at any frame; the air right click then spins up from it.
 	const uint32 animIndex = m_Body.lock()->Get_CurrentAnimationIndex();
 	if (m_Input.lock()->Is_KeyDown(UBYTE(DIKEYBOARD_SPACE)) && m_Movement.lock()->Is_Grounded() &&
 		std::find(m_HeavyBody.begin(), m_HeavyBody.end(), animIndex) != m_HeavyBody.end() &&

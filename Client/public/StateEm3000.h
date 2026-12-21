@@ -28,7 +28,6 @@ protected:
 	void Play(ANIM anim, Bool loop, Float blend = 0.1f) const;
 	Bool Is_Playing(ANIM anim) const;
 	Bool Is_Finished(ANIM anim) const;
-	// Movement for the current step: stand still facing the target, or follow root motion (optionally steering).
 	void Hold_FacingTarget() const;
 	void Follow_RootMotion(Bool steerToTarget) const;
 
@@ -38,7 +37,8 @@ protected:
 	Weak<EmMovement> m_Movement{};
 
 	static constexpr Float MeleeRange = 6.f;		// legacy Em3000MeleeSight radius
-	static constexpr Float StompRange = 4.125f;		// phase 2 stops chasing and stomps inside this
+	static constexpr Float StompRange = 8.f;
+	static constexpr Float StompSureRange = 5.f;
 };
 
 NS_END

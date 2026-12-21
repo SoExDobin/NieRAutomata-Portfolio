@@ -40,8 +40,6 @@ void LevelGamePlay::On_Destroy()
 void LevelGamePlay::Update_Level(Float timeDelta)
 {
 	Level::Update_Level(timeDelta);
-    // The fade is a runtime object: made on the first update (Play only in the Editor), it never reaches a saved
-    // LevelData. It is drawn this same frame, so the scene does not flash before it covers.
     if (!m_Fade)
     {
         m_Fade = LoadingFadeIn::Load_UI(ETOI(m_Level));

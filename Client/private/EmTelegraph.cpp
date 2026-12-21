@@ -49,7 +49,6 @@ HRESULT EmTelegraph::Render_Eyes(const Shared<Model>& model, const Shared<Shader
 	const Vector4 color = Eye_Color(tellAge);
 	if (FAILED(shader->Bind_RawValue("g_EyeColor", &color, sizeof(Vector4))))
 		return E_FAIL;
-	// Every mesh with its own material bound; EM_Eye draws only where a material has the eye mask (g_EmissiveMap).
 	const uint32 numMeshes = model->Get_NumMeshes();
 	for (uint32 i = 0; i < numMeshes; ++i)
 	{
@@ -112,7 +111,6 @@ HRESULT EmTelegraph::Render()
 	if (!body || !model)
 		return S_OK;
 
-	// The eye this frame: every update, the body's animation included, is done by the time anything renders.
 	Vector3 eye = model->Get_BoneMatrix(m_Desc.eyeBone).Translation();
 	if (m_Desc.eyeReach > 0.f && m_Desc.headBone >= 0)
 	{
@@ -131,8 +129,6 @@ HRESULT EmTelegraph::Render()
 	if (depth <= 0.f)
 		return S_OK;
 
-	// Sized in screens at the streak's depth, facing the camera so it lies level across the screen; it pops to full
-	// height in the first fifth and fades out.
 	const Float t = m_Age / TellTime;
 	const Float grow = t < 0.2f ? 0.4f + 3.f * t : 1.f;
 	const Float fade = t < 0.2f ? 1.f : 1.f - (t - 0.2f) / 0.8f;
@@ -164,7 +160,6 @@ HRESULT EmTelegraph::Ready_Components()
 	if (nullptr == m_Shader)
 		return E_FAIL;
 
-	// One unit point at the origin; the quad's size, facing and place come from the world matrix.
 	VIBuffer_Particle_Point::VIBUFFER_INSTANCE_POINT_DESC instanceDesc{};
 	instanceDesc.numInstances = 1;
 	instanceDesc.isLoop = false;

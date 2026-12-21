@@ -84,7 +84,6 @@ Bool State2B_Idle::StateEnterInvoke()
 				return true;
 			}
 		}
-	// The pod shot hands over after its recoil; Idle plays the return so any input can cut it short.
 	case Pl0000::PL0000_STATE::POD_ATTACK:
 		pl0000->Set_Animation(ETOI(Pl0000::PL0000_STATE::POD_LASER_RETURN), 0.2f, false);
 		return true;

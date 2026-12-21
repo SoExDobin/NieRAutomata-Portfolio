@@ -9,8 +9,6 @@
 
 namespace
 {
-	// The reference's corner HP (1920x1080): the fill spans x 92~412, y 60~69. The rest is measured round the fill's
-	// middle, y down.
 	const Vector2 PlayerFillCenter{ 252.f, 64.5f };
 	constexpr Float PlayerFillWidth = 320.f;
 	constexpr Float PlayerFillHeight = 10.f;
@@ -26,7 +24,6 @@ namespace
 	constexpr Float PlayerLevelY = 39.5f;
 	constexpr Float PlayerLevelLabelX = -157.f;	// "Lv :", then the number a size up
 	constexpr Float PlayerLevelNumberX = -112.f;
-	// The pieces are 1x1 ivory / black (and an ivory ring and dot) drawn untinted but for their alpha.
 	const Color PlayerOpaque{ 1.f, 1.f, 1.f, 1.f };
 	const Color PlayerFaint{ 1.f, 1.f, 1.f, 0.5f };
 	const Color PlayerBacking{ 1.f, 1.f, 1.f, 0.7f };
@@ -104,7 +101,6 @@ void Pl0000HpBar::Late_Update(Float timeDelta)
 
 HRESULT Pl0000HpBar::Ready_Layout()
 {
-	// The corner HUD stands where the reference has it, whatever rect the scene saved for the old bar.
 	Set_AnchorState(UI_ANCHOR::TOP_LEFT);
 	m_Transform->Set_LocalPosition(PlayerFillCenter.x, PlayerFillCenter.y, 0.f);
 	m_Transform->Set_LocalScale(PlayerFillWidth, PlayerFillHeight, 1.f);
@@ -174,7 +170,6 @@ HRESULT Pl0000HpBar::Ready_Layout()
 
 HRESULT Pl0000HpBar::Ready_Components()
 {
-	// No longer drawn with (the pieces are children); kept because the scene documents list these components.
 	auto shaderDesc = Shader::SHADER_DESC{ VTXTEX::Tag, VTXTEX::Elements, VTXTEX::numElements };
 	m_Shader = Add_Component<Shader>(ETOI(LEVEL::STATIC), &shaderDesc);
 	if (nullptr == m_Shader)

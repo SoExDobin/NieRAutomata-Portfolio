@@ -20,7 +20,6 @@ void StateEm3004_Attack::Update(Float timeDelta)
 	const Shared<Em3004> owner = m_Owner.lock();
 	const Shared<Em3004Body> body = m_Body.lock();
 
-	// The phase, not the model's clip index, picks the step: the index lags behind while a blend runs.
 	switch (m_Phase)
 	{
 	case PHASE::WAIT:
