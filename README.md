@@ -242,7 +242,7 @@ Distortion과 화면 보정은 지금 화면을 읽어 같은 화면에 다시 �
 
 ## 04 PBR, IBL 조명
 
-원작 화면과 Blender 렌더를 기준으로 텍스처에 재질 값을 넣었지만, 조명이 확산광만 계산해 Metallic과 Roughness를 쓰지 못했고 머리카락이 의도한 색과 음영으로 나오지 않았습니다. 두 값을 G-buffer(`RT_MATERIAL`)에 담아 PBR 조명으로 계산하고, Metallic이 높은 표면은 주변 반사가 색을 정하므로 IBL을 더했습니다.
+원작 화면과 Blender 렌더를 기준으로 텍스처에 재질 값을 넣었지만, 확산광만 계산하는 기존 식으로는 머리카락이 의도한 색과 음영으로 나오지 않았습니다. 머리카락은 다른 부위보다 Metallic 값이 높아 주변이 비치는 반사가 색을 정하므로, 반사에 쓸 주변 데이터가 필요했습니다. 그래서 Metallic과 Roughness를 G-buffer(`RT_MATERIAL`)에 담아 PBR 조명으로 계산하고, 주변 장면을 큐브맵으로 찍어 반사에 쓰는 IBL을 더했습니다.
 
 ```text
 // Node_ShadingSurface (EngineShaderMaterial.hlsli)
